@@ -14,6 +14,8 @@
 #ifdef CONFIG_APRS
 #include "protocols/APRS/AprsBeacon.hpp"
 #include "drivers/tones/toneGenerator_MDx.h"
+#include "core/state.h"
+#include "core/gps.h"
 #include <cstring>
 
 #ifndef CONFIG_APRS_SSID
@@ -172,9 +174,35 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
             if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
                 callsign = CONFIG_APRS_CALLSIGN;
 
-            if(aprs::buildStatusBeacon(beaconFrame, callsign,
-                                       CONFIG_APRS_SSID,
-                                       CONFIG_APRS_STATUS_TEXT) == false)
+            bool beaconBuilt = false;
+
+            #ifdef CONFIG_GPS
+            /*
+             * With a valid GPS fix send a position report, otherwise fall
+             * back to a status report. Read only access to state is safe
+             * without the mutex, as in the M17 mode handler.
+             */
+            if((state.gpsDetected != false) &&
+               (state.settings.gps_enabled != 0) &&
+               (state.gps_data.fix_quality != FIX_QUALITY_NO_FIX) &&
+               (state.gps_data.fix_quality != FIX_QUALITY_ESTIMATED))
+            {
+                beaconBuilt = aprs::buildPositionBeacon(
+                                  beaconFrame, callsign, CONFIG_APRS_SSID,
+                                  state.gps_data.latitude,
+                                  state.gps_data.longitude,
+                                  CONFIG_APRS_STATUS_TEXT);
+            }
+            #endif
+
+            if(beaconBuilt == false)
+            {
+                beaconBuilt = aprs::buildStatusBeacon(
+                                  beaconFrame, callsign, CONFIG_APRS_SSID,
+                                  CONFIG_APRS_STATUS_TEXT);
+            }
+
+            if(beaconBuilt == false)
             {
                 return;
             }

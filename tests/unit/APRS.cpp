@@ -104,6 +104,65 @@ size_t countZeroCrossings(const uint8_t *samples, const size_t length)
     return crossings;
 }
 
+/**
+ * Encode a position beacon frame, decode it again and check the destination,
+ * source, digipeater, control, PID and information fields.
+ *
+ * @param frame: frame built by buildPositionBeacon().
+ * @param info: expected information field, data type included.
+ */
+void requireBeaconFrame(aprs::Ax25Frame &frame, const char *info)
+{
+    uint8_t bits[BIT_BUFFER_SIZE] = { 0 };
+
+    const size_t length = frame.encode(bits, sizeof(bits));
+    REQUIRE(length > 0);
+
+    uint8_t decoded[512] = { 0 };
+    const size_t decodedLen = hdlcDecode(bits, length * 8, decoded,
+                                         sizeof(decoded));
+    const size_t infoLen = strlen(info);
+
+    /* destination APRS, SSID 0 */
+    REQUIRE(decodedLen > 25);
+    REQUIRE(decoded[0] == static_cast<uint8_t>('A' << 1));
+    REQUIRE(decoded[1] == static_cast<uint8_t>('P' << 1));
+    REQUIRE(decoded[2] == static_cast<uint8_t>('R' << 1));
+    REQUIRE(decoded[3] == static_cast<uint8_t>('S' << 1));
+    REQUIRE(decoded[4] == static_cast<uint8_t>(' ' << 1));
+    REQUIRE(decoded[5] == static_cast<uint8_t>(' ' << 1));
+    REQUIRE(decoded[6] == 0x60);
+
+    /* source BA7OGJ, SSID 9 */
+    REQUIRE(decoded[7]  == static_cast<uint8_t>('B' << 1));
+    REQUIRE(decoded[8]  == static_cast<uint8_t>('A' << 1));
+    REQUIRE(decoded[9]  == static_cast<uint8_t>('7' << 1));
+    REQUIRE(decoded[10] == static_cast<uint8_t>('O' << 1));
+    REQUIRE(decoded[11] == static_cast<uint8_t>('G' << 1));
+    REQUIRE(decoded[12] == static_cast<uint8_t>('J' << 1));
+    REQUIRE(decoded[13] == 0x72);
+
+    /* digipeater WIDE1-1 */
+    REQUIRE(decoded[14] == static_cast<uint8_t>('W' << 1));
+    REQUIRE(decoded[15] == static_cast<uint8_t>('I' << 1));
+    REQUIRE(decoded[16] == static_cast<uint8_t>('D' << 1));
+    REQUIRE(decoded[17] == static_cast<uint8_t>('E' << 1));
+    REQUIRE(decoded[18] == static_cast<uint8_t>('1' << 1));
+    REQUIRE(decoded[19] == static_cast<uint8_t>(' ' << 1));
+    REQUIRE(decoded[20] == 0x63);
+
+    /* control, PID and information field */
+    REQUIRE(decoded[21] == 0x03);
+    REQUIRE(decoded[22] == 0xF0);
+    REQUIRE(decodedLen == (23 + infoLen + 2));
+    REQUIRE(memcmp(&decoded[23], info, infoLen) == 0);
+
+    /* frame check sequence over everything which precedes it */
+    const uint16_t fcs = aprs::ax25Fcs(decoded, decodedLen - 2);
+    REQUIRE(decoded[decodedLen - 2] == static_cast<uint8_t>(fcs & 0xFF));
+    REQUIRE(decoded[decodedLen - 1] == static_cast<uint8_t>(fcs >> 8));
+}
+
 } // namespace
 
 TEST_CASE("APRS status beacon carries callsign, SSID and text", "[aprs]")
@@ -163,6 +222,91 @@ TEST_CASE("APRS status beacon rejects oversized text", "[aprs]")
 
     REQUIRE(aprs::buildStatusBeacon(frame, "BA7OGJ", 9, text) == false);
     REQUIRE(aprs::buildStatusBeacon(frame, "BA7OGJ", 9, "ok"));
+}
+
+TEST_CASE("APRS position beacon encodes coordinates and comment", "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      39912345, 116397128, "hello"));
+    requireBeaconFrame(frame, "!3954.74N/11623.83E>hello");
+}
+
+TEST_CASE("APRS position beacon encodes southern and western coordinates",
+          "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      -33512345, -7025128, "south"));
+    requireBeaconFrame(frame, "!3330.74S/00701.51W>south");
+}
+
+TEST_CASE("APRS position beacon rounds coordinates up to the next degree",
+          "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      39999999, 116999999, "carry"));
+    requireBeaconFrame(frame, "!4000.00N/11700.00E>carry");
+}
+
+TEST_CASE("APRS position beacon rejects oversized comment", "[aprs]")
+{
+    aprs::Ax25Frame frame;
+    char comment[64];
+
+    /* 61 characters, one more than the maximum allowed. */
+    memset(comment, 'A', 61);
+    comment[61] = '\0';
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      39912345, 116397128,
+                                      comment) == false);
+
+    /* 60 characters are accepted. */
+    comment[60] = '\0';
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      39912345, 116397128, comment));
+}
+
+TEST_CASE("APRS position beacon rejects empty and invalid callsigns",
+          "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(aprs::buildPositionBeacon(frame, nullptr, 9, 0, 0, "x") ==
+            false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "", 9, 0, 0, "x") == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJX", 9, 0, 0, "x") ==
+            false);
+
+    /* SSID out of range is rejected by the AX.25 address encoder. */
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 16, 0, 0, "x") ==
+            false);
+
+    /* A valid call still succeeds after the rejected attempts. */
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 0, 0, "x"));
+    requireBeaconFrame(frame, "!0000.00N/00000.00E>x");
+}
+
+TEST_CASE("APRS position beacon rejects out-of-range coordinates", "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      90000001, 0, "x") == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      -90000001, 0, "x") == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      0, 180000001, "x") == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      0, -180000001, "x") == false);
+
+    /* The coordinate limits themselves are valid. */
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
+                                      90000000, -180000000, "edge"));
 }
 
 TEST_CASE("AX.25 frame check sequence matches the CRC-16/X.25 check value",

@@ -24,6 +24,7 @@
 
 /* UI main screen helper functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBottom();
+extern void _ui_drawMainTop(ui_state_t* ui_state);
 extern const char* _ui_getToneEnabledString(bool tone_tx_enable,
                             bool tone_rx_enable, bool use_abbreviation);
 
@@ -675,6 +676,9 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
 #ifndef CONFIG_APRS_SSID
 #define CONFIG_APRS_SSID 0
 #endif
+#ifndef CONFIG_APRS_CALLSIGN
+#define CONFIG_APRS_CALLSIGN "N0CALL"
+#endif
 
 static int _ui_getAprsEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
@@ -682,34 +686,123 @@ static int _ui_getAprsEntryName(char *buf, uint8_t max_len, uint8_t index)
         return -1;
 
     if(index == APRS_CALLSIGN)
-        sniprintf(buf, max_len, "%s-%d", last_state.settings.callsign,
-                  CONFIG_APRS_SSID);
+    {
+        const char *callsign = last_state.settings.callsign;
+
+        /* Match the fallback used by the beacon builder in OpMode_FM. */
+        if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
+            callsign = CONFIG_APRS_CALLSIGN;
+
+        sniprintf(buf, max_len, "%s-%d", callsign, CONFIG_APRS_SSID);
+    }
     else
         sniprintf(buf, max_len, "%s", "Send beacon");
 
     return 0;
 }
 
+/**
+ * @brief Get the current GPS fix description for the APRS page.
+ *
+ * @param buf: destination buffer.
+ * @param len: destination buffer size.
+ */
+static void _ui_getAprsGpsString(char *buf, const size_t len)
+{
+    if(!last_state.gpsDetected)
+    {
+        sniprintf(buf, len, "GPS: no module");
+    }
+    else if(!last_state.settings.gps_enabled)
+    {
+        sniprintf(buf, len, "GPS: off");
+    }
+    else if((last_state.gps_data.fix_quality == FIX_QUALITY_NO_FIX) ||
+            (last_state.gps_data.fix_quality == FIX_QUALITY_ESTIMATED))
+    {
+        sniprintf(buf, len, "GPS: no fix");
+    }
+    else
+    {
+        const char *type = "?";
+        if(last_state.gps_data.fix_type == FIX_TYPE_2D)
+            type = "2D";
+        else if(last_state.gps_data.fix_type == FIX_TYPE_3D)
+            type = "3D";
+
+        sniprintf(buf, len, "GPS: %s %u sat", type,
+                  last_state.gps_data.satellites_tracked);
+    }
+}
+
 void _ui_drawMenuAprs(ui_state_t* ui_state)
 {
     gfx_clearScreen();
 
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_white, "APRS");
+    /* Top bar with clock and battery, same as the main screen. */
+    _ui_drawMainTop(ui_state);
+
+    /* Frequency and operating mode on the first line. */
+    freq_t freq = platform_getPttStatus() ? last_state.channel.tx_frequency
+                                          : last_state.channel.rx_frequency;
+    char freq_str[16] = { 0 };
+    sniprintf(freq_str, sizeof(freq_str), "%03lu.%05lu",
+              (unsigned long)(freq / 1000000lu),
+              (unsigned long)((freq % 1000000lu) / 10lu));
+
+    const char *mode_str = "--";
+    if(last_state.channel.mode == OPMODE_FM)
+        mode_str = (last_state.channel.bandwidth == BW_12_5) ? "NFM" : "FM";
+    #ifdef CONFIG_M17
+    else if(last_state.channel.mode == OPMODE_M17)
+        mode_str = "M17";
+    #endif
+
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+              color_white, "APRS %s %s", freq_str, mode_str);
 
     if(ui_state->edit_mode)
     {
-        /* Callsign being typed, mirroring the M17 callsign editor. */
+        /* Callsign being typed. */
         gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   color_white, "Callsign");
 
-        gfx_print(layout.line3_pos, layout.input_font, TEXT_ALIGN_CENTER,
+        gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
                   color_white, ui_state->new_callsign);
     }
     else
     {
-        _ui_drawMenuList(ui_state->menu_selected, _ui_getAprsEntryName);
+        /* GPS fix status. */
+        char gps_str[24] = { 0 };
+        _ui_getAprsGpsString(gps_str, sizeof(gps_str));
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", gps_str);
+
+        /* Callsign and beacon trigger entries. */
+        point_t pos = layout.line3_pos;
+        char entry_buf[MAX_ENTRY_LEN] = "";
+
+        for(uint8_t i = 0; i < APRS_ENTRIES; i++)
+        {
+            _ui_getAprsEntryName(entry_buf, sizeof(entry_buf), i);
+
+            color_t text_color = color_white;
+            if(i == ui_state->menu_selected)
+            {
+                text_color = color_black;
+                point_t rect_pos = { 0, pos.y - layout.menu_h + 3 };
+                gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                             color_white, true);
+            }
+
+            gfx_print(pos, layout.menu_font, TEXT_ALIGN_CENTER, text_color,
+                      "%s", entry_buf);
+            pos.y += layout.menu_h;
+        }
     }
+
+    /* Signal meter, same as the main screen, shows the received signal. */
+    _ui_drawMainBottom();
 }
 #endif
 
