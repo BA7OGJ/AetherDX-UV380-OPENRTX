@@ -47,6 +47,16 @@ typedef enum
 }
 display_timer_t;
 
+/**
+ * UI color theme.
+ */
+enum theme
+{
+    THEME_CLASSIC = 0,      ///< Classic OpenRTX color palette.
+    THEME_AETHER_BWP = 1,   ///< AetherDX blue, pink and white palette.
+    THEME_NUM               ///< Number of available themes.
+};
+
 struct oldSettings
 {
     uint8_t brightness;           // Display brightness
@@ -97,6 +107,7 @@ struct settings
              m17_can_rx      : 1,  ///< Check M17 CAN on RX
              showBatteryIcon : 1,  ///< Battery display true: icon, false: percentage
              _reserved       : 19; ///< Reserved for future use, keep set to 0
+    uint8_t  theme;                ///< UI color theme
 }
 __attribute__((packed));
 
@@ -120,6 +131,7 @@ static const struct settings default_settings =
     false,                        // Do not check M17 CAN on RX
     false,                        // No battery icon
     0,                            // not used
+    THEME_CLASSIC,                // Classic theme
 };
 
 /**

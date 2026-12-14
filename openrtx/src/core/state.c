@@ -74,6 +74,7 @@ static void migrateSettings(struct settings *new_settings,
     new_settings->gpsSetTime = old_settings->gpsSetTime;
     new_settings->m17_can_rx = old_settings->m17_can_rx;
     new_settings->showBatteryIcon = old_settings->showBatteryIcon;
+    new_settings->theme = THEME_CLASSIC;
 
     memset(new_settings->callsign, 0, sizeof(new_settings->callsign));
     strncpy(new_settings->callsign, old_settings->callsign, 10);
