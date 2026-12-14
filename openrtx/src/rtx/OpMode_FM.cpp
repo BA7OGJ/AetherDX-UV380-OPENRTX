@@ -13,9 +13,12 @@
 
 #ifdef CONFIG_APRS
 #include "protocols/APRS/AprsBeacon.hpp"
+#include "protocols/APRS/AprsRx.hpp"
+#include "protocols/APRS/aprs_rx_store.h"
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "core/state.h"
 #include "core/gps.h"
+#include <cstdio>
 #include <cstring>
 
 #ifndef CONFIG_APRS_SSID
@@ -55,6 +58,42 @@ static constexpr uint16_t BEACON_MAX_STEPS = 100;
 static aprs::Ax25Frame beaconFrame;
 static uint8_t beaconBits[(aprs::Ax25Frame::MAX_BITS + 7) / 8];
 static size_t  beaconLength = 0;
+
+/* APRS receiver sampling: two 30 ms blocks in double-buffered mode. */
+static constexpr uint32_t APRS_RX_SAMPLE_RATE = 9600;
+static constexpr size_t APRS_RX_BLOCK_SAMPLES = 288;
+static stream_sample_t aprsRxBuffer[2 * APRS_RX_BLOCK_SAMPLES];
+static streamId aprsRxStream = -1;
+static pathId aprsRxPath = -1;
+static bool aprsRxActive = false;
+
+/**
+ * Store a decoded APRS packet for the user interface.
+ *
+ * @param packet: decoded packet.
+ */
+static void storeAprsPacket(const aprs::AprsPacket &packet)
+{
+    struct aprsRxRecord record;
+
+    memset(&record, 0, sizeof(record));
+
+    if (packet.sourceSsid == 0)
+    {
+        snprintf(record.source, sizeof(record.source), "%s", packet.source);
+    }
+    else
+    {
+        snprintf(record.source, sizeof(record.source), "%s-%u",
+                 packet.source, packet.sourceSsid);
+    }
+
+    strncpy(record.info, packet.info, sizeof(record.info) - 1);
+    record.hasPosition = packet.position;
+    record.latitude = packet.latitude;
+    record.longitude = packet.longitude;
+    aprsRxStorePush(&record);
+}
 #endif
 
 #if defined(PLATFORM_TTWRPLUS)
@@ -106,6 +145,8 @@ void OpMode_FM::enable()
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
+    aprsRxActive = false;
+    aprsReceiver.reset();
     #endif
 }
 
@@ -119,6 +160,8 @@ void OpMode_FM::disable()
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
+    stopAprsRx();
+    aprsRxActive = false;
     #endif
 
     audioPath_release(rxAudioPath);
@@ -327,6 +370,82 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
 }
 #endif
 
+#ifdef CONFIG_APRS
+void OpMode_FM::startAprsRx()
+{
+    if (aprsRxStream >= 0)
+        return;
+
+    aprsRxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
+    if (aprsRxPath <= 0)
+    {
+        aprsRxPath = -1;
+        return;
+    }
+
+    aprsRxStream = audioStream_start(aprsRxPath, aprsRxBuffer,
+                                     2 * APRS_RX_BLOCK_SAMPLES,
+                                     APRS_RX_SAMPLE_RATE,
+                                     STREAM_INPUT | BUF_CIRC_DOUBLE);
+    if (aprsRxStream < 0)
+    {
+        audioPath_release(aprsRxPath);
+        aprsRxPath = -1;
+        aprsRxStream = -1;
+        return;
+    }
+
+    aprsReceiver.reset();
+}
+
+void OpMode_FM::stopAprsRx()
+{
+    const bool wasOpen = (aprsRxStream >= 0) || (aprsRxPath > 0);
+
+    if (aprsRxStream >= 0)
+    {
+        audioStream_terminate(aprsRxStream);
+        aprsRxStream = -1;
+    }
+
+    if (aprsRxPath > 0)
+    {
+        audioPath_release(aprsRxPath);
+        aprsRxPath = -1;
+    }
+
+    if (wasOpen)
+        aprsReceiver.reset();
+}
+
+void OpMode_FM::updateAprsRx(rtxStatus_t *const status)
+{
+    aprsRxActive = false;
+
+    if ((status->opStatus != RX) ||
+        (state.settings.aprsRxEnabled == 0))
+    {
+        stopAprsRx();
+        return;
+    }
+
+    startAprsRx();
+    if (aprsRxStream < 0)
+        return;
+
+    dataBlock_t block = inputStream_getData(aprsRxStream);
+    if (block.data == nullptr)
+        return;
+
+    aprsRxActive = true;
+    aprsReceiver.update(block);
+
+    aprs::AprsPacket packet;
+    while (aprsReceiver.getPacket(packet))
+        storeAprsPacket(packet);
+}
+#endif
+
 void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
 {
     (void) newCfg;
@@ -411,6 +530,11 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
         sqlOpen = false;  // Force squelch to be redetected.
     }
 
+    #ifdef CONFIG_APRS
+    // Decode APRS packets from the receiver audio while in RX.
+    updateAprsRx(status);
+    #endif
+
     // Led control logic
     switch(status->opStatus)
     {
@@ -444,8 +568,14 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
             break;
     }
 
-    // Sleep thread for 30ms for 33Hz update rate
+    // Sleep thread for 30ms for 33Hz update rate. When the APRS receiver
+    // is streaming, its 30 ms double buffer read already paces the loop.
+    #ifdef CONFIG_APRS
+    if (aprsRxActive == false)
+        sleepFor(0u, 30u);
+    #else
     sleepFor(0u, 30u);
+    #endif
 }
 
 bool OpMode_FM::rxSquelchOpen()
