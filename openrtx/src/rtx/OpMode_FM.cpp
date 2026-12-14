@@ -1,0 +1,411 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ * 
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "interfaces/platform.h"
+#include "interfaces/delays.h"
+#include "interfaces/radio.h"
+#include "rtx/OpMode_FM.hpp"
+#include "rtx/rtx.h"
+#include "core/utils.h"
+
+#ifdef CONFIG_APRS
+#include "protocols/APRS/AprsBeacon.hpp"
+#include "drivers/tones/toneGenerator_MDx.h"
+#include "core/state.h"
+#include "core/gps.h"
+#include <cstring>
+
+#ifndef CONFIG_APRS_SSID
+#define CONFIG_APRS_SSID 0
+#endif
+
+#ifndef CONFIG_APRS_STATUS_TEXT
+#define CONFIG_APRS_STATUS_TEXT "OpenRTX APRS test"
+#endif
+
+/*
+ * Fallback source callsign, used while the user interface has no page to edit
+ * the callsign setting: with CONFIG_M17 disabled the M17 settings page, which
+ * used to host it, is not compiled in.
+ */
+#ifndef CONFIG_APRS_CALLSIGN
+#define CONFIG_APRS_CALLSIGN "N0CALL"
+#endif
+
+/* Number of 30 ms update steps used to key the transmitter before the data. */
+static constexpr uint8_t BEACON_TXDELAY_STEPS = 7;
+
+/* Number of 30 ms update steps used as tail time after the last bit. */
+static constexpr uint8_t BEACON_TAIL_STEPS = 4;
+
+/* Number of opening flags, acting as the transmitter delay. */
+static constexpr uint8_t BEACON_PREAMBLE_FLAGS = 64;
+
+/*
+ * Hard limit on the time spent modulating, in 30 ms update steps. A beacon
+ * lasts well under a second, so this only triggers if the modulator stops
+ * reporting progress: the transmitter must never stay keyed.
+ */
+static constexpr uint16_t BEACON_MAX_STEPS = 100;
+
+/* Frame and bit stream are kept out of the thread stack. */
+static aprs::Ax25Frame beaconFrame;
+static uint8_t beaconBits[(aprs::Ax25Frame::MAX_BITS + 7) / 8];
+static size_t  beaconLength = 0;
+#endif
+
+#if defined(PLATFORM_TTWRPLUS)
+#include "drivers/baseband/AT1846S.h"
+#endif
+
+/**
+ * \internal
+ * On MD-UV3x0 radios the volume knob does not regulate the amplitude of the
+ * analog signal towards the audio amplifier but it rather serves to provide a
+ * digital value to be fed into the HR_C6000 lineout DAC gain. We thus have to
+ * provide the helper function below to keep the real volume level consistent
+ * with the knob position.
+ */
+#if defined(PLATFORM_TTWRPLUS)
+void _setVolume()
+{
+    static uint8_t oldVolume = 0xFF;
+    uint8_t volume = platform_getVolumeLevel();
+
+    if(volume == oldVolume)
+        return;
+
+    // AT1846S volume control is 4 bit
+    AT1846S::instance().setRxAudioGain(volume / 16, volume / 16);
+    oldVolume = volume;
+}
+#endif
+
+OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true),
+                         beaconState(BEACON_IDLE), beaconTimer(0), beaconSteps(0)
+{
+}
+
+OpMode_FM::~OpMode_FM()
+{
+}
+
+void OpMode_FM::enable()
+{
+    // When starting, close squelch and prepare for entering in RX mode.
+    rfSqlOpen = false;
+    sqlOpen   = false;
+    enterRx   = true;
+
+    #ifdef CONFIG_APRS
+    // Never carry a beacon across an operating mode change.
+    toneGen_afskStop();
+    beaconState = BEACON_IDLE;
+    #endif
+}
+
+void OpMode_FM::disable()
+{
+    // Clean shutdown.
+    platform_ledOff(GREEN);
+    platform_ledOff(RED);
+
+    #ifdef CONFIG_APRS
+    toneGen_afskStop();
+    beaconState = BEACON_IDLE;
+    #endif
+
+    audioPath_release(rxAudioPath);
+    audioPath_release(txAudioPath);
+    radio_disableRtx();
+    rfSqlOpen = false;
+    sqlOpen   = false;
+    enterRx   = false;
+}
+
+#ifdef CONFIG_APRS
+void OpMode_FM::updateBeacon(rtxStatus_t *const status)
+{
+    /*
+     * Abort a beacon in progress if the user grabs the PTT or if the channel
+     * is locked out. Note that pttDisable is deliberately not checked here: it
+     * also carries the user interface screen guard, which exists to stop a
+     * stray PTT press from transmitting while browsing menus. A beacon is an
+     * explicit action, and it is started from the very screens that guard
+     * covers, so only the hard lockout applies.
+     */
+    if((beaconState != BEACON_IDLE) &&
+       (platform_getPttStatus() || (status->txDisable != 0)))
+    {
+        toneGen_afskStop();
+        radio_disableRtx();
+        status->txLineIn = 0;
+
+        status->opStatus = OFF;
+        enterRx = true;
+        sqlOpen = false;
+        beaconState = BEACON_IDLE;
+        return;
+    }
+
+    switch(beaconState)
+    {
+        case BEACON_IDLE:
+        {
+            if(aprs::takeBeaconRequest() == false)
+                return;
+
+            /*
+             * Respect the hard lockout and never take the transmitter away
+             * from a user holding the PTT. The user interface screen guard in
+             * pttDisable does not apply: see the note at the top of this
+             * function.
+             */
+            if((status->txDisable != 0) || (status->opStatus == TX))
+            {
+                return;
+            }
+
+            const char *callsign = status->source_address;
+
+            if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
+                callsign = CONFIG_APRS_CALLSIGN;
+
+            bool beaconBuilt = false;
+
+            #ifdef CONFIG_GPS
+            /*
+             * With a valid GPS fix send a position report, otherwise fall
+             * back to a status report. Read only access to state is safe
+             * without the mutex, as in the M17 mode handler.
+             */
+            if((state.gpsDetected != false) &&
+               (state.settings.gps_enabled != 0) &&
+               (state.gps_data.fix_quality != FIX_QUALITY_NO_FIX) &&
+               (state.gps_data.fix_quality != FIX_QUALITY_ESTIMATED))
+            {
+                beaconBuilt = aprs::buildPositionBeacon(
+                                  beaconFrame, callsign, CONFIG_APRS_SSID,
+                                  state.gps_data.latitude,
+                                  state.gps_data.longitude,
+                                  CONFIG_APRS_STATUS_TEXT);
+            }
+            #endif
+
+            if(beaconBuilt == false)
+            {
+                beaconBuilt = aprs::buildStatusBeacon(
+                                  beaconFrame, callsign, CONFIG_APRS_SSID,
+                                  CONFIG_APRS_STATUS_TEXT);
+            }
+
+            if(beaconBuilt == false)
+            {
+                return;
+            }
+            beaconLength = beaconFrame.encode(beaconBits, sizeof(beaconBits),
+                                              BEACON_PREAMBLE_FLAGS);
+
+            if(beaconLength == 0)
+                return;
+
+            /* The modulator feeds the baseband chip from the MCU line input. */
+            audioPath_release(rxAudioPath);
+            radio_disableRtx();
+            status->txLineIn = 1;
+            radio_enableTx();
+
+            status->opStatus = TX;
+            beaconTimer = BEACON_TXDELAY_STEPS;
+            beaconSteps = 0;
+            beaconState = BEACON_TXDELAY;
+            break;
+        }
+
+        case BEACON_TXDELAY:
+            if(beaconTimer > 0)
+            {
+                beaconTimer--;
+                return;
+            }
+
+            toneGen_afskStart(beaconBits, beaconLength * 8);
+
+            if(toneGen_afskBusy() == false)
+            {
+                /* Modulator refused to start: give the transmitter back. */
+                radio_disableRtx();
+                status->txLineIn = 0;
+                status->opStatus = OFF;
+                enterRx = true;
+                beaconState = BEACON_IDLE;
+                return;
+            }
+
+            beaconState = BEACON_SENDING;
+            break;
+
+        case BEACON_SENDING:
+            beaconSteps++;
+
+            /*
+             * Never leave the transmitter keyed: if the modulator stops
+             * reporting progress, or takes far longer than a beacon can, shut
+             * the transmission down.
+             */
+            if((toneGen_afskBusy() == false) || (beaconSteps > BEACON_MAX_STEPS))
+            {
+                toneGen_afskStop();
+                beaconTimer = BEACON_TAIL_STEPS;
+                beaconState = BEACON_TAIL;
+            }
+            break;
+
+        case BEACON_TAIL:
+            if(beaconTimer > 0)
+            {
+                beaconTimer--;
+                return;
+            }
+
+            toneGen_afskStop();
+            radio_disableRtx();
+            status->txLineIn = 0;
+
+            status->opStatus = OFF;
+            enterRx = true;
+            sqlOpen = false;
+            beaconState = BEACON_IDLE;
+            break;
+    }
+}
+#endif
+
+void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
+{
+    (void) newCfg;
+
+    /*
+     * Advance the beacon state machine first: the PTT logic below must see the
+     * state the beacon may have just entered, otherwise the "PTT released"
+     * branch would immediately shut down a transmission the beacon started.
+     */
+    #ifdef CONFIG_APRS
+    updateBeacon(status);
+    const bool beaconActive = (beaconState != BEACON_IDLE);
+    #else
+    const bool beaconActive = false;
+    #endif
+
+    #if defined(PLATFORM_TTWRPLUS)
+    // Set output volume by changing the HR_C6000 DAC gain
+    _setVolume();
+    #endif
+
+    // RX logic
+    if(status->opStatus == RX)
+    {
+        // RF squelch mechanism: the squelch level is the S-level opening
+        // it, S0 (open) to S9 + 20 dB, as on the S-meter
+        rssi_t squelch = sLevelToRssi(status->sqlLevel);
+        rssi_t rssi    = rtx_getRssi();
+
+        // Provide a bit of hysteresis, only change state if the RSSI has
+        // moved more than 1dBm on either side of the current squelch setting.
+        if((rfSqlOpen == false) && (rssi > (squelch + 1))) rfSqlOpen = true;
+        if((rfSqlOpen == true)  && (rssi < (squelch - 1))) rfSqlOpen = false;
+
+        // Local flags for current RF and tone squelch status
+        bool rfSql   = ((status->rxToneEn == 0) && (rfSqlOpen == true));
+        bool toneSql = ((status->rxToneEn == 1) && radio_checkRxDigitalSquelch());
+
+        // Audio control
+        if((sqlOpen == false) && (rfSql || toneSql))
+        {
+            rxAudioPath = audioPath_request(SOURCE_RTX, SINK_SPK, PRIO_RX);
+            if(rxAudioPath > 0) sqlOpen = true;
+        }
+
+        if((sqlOpen == true) && (rfSql == false) && (toneSql == false))
+        {
+            audioPath_release(rxAudioPath);
+            sqlOpen = false;
+        }
+    }
+    else if((status->opStatus == OFF) && enterRx)
+    {
+        radio_disableRtx();
+
+        radio_enableRx();
+        status->opStatus = RX;
+        enterRx = false;
+    }
+
+    // TX logic
+    if(beaconActive == false && platform_getPttStatus() &&
+       (status->opStatus != TX) && (status->pttDisable == 0))
+    {
+        audioPath_release(rxAudioPath);
+        radio_disableRtx();
+
+        txAudioPath = audioPath_request(SOURCE_MIC, SINK_RTX, PRIO_TX);
+        radio_enableTx();
+
+        status->opStatus = TX;
+    }
+
+    if(beaconActive == false && !platform_getPttStatus() &&
+       (status->opStatus == TX))
+    {
+        audioPath_release(txAudioPath);
+        radio_disableRtx();
+
+        status->opStatus = OFF;
+        enterRx = true;
+        sqlOpen = false;  // Force squelch to be redetected.
+    }
+
+    // Led control logic
+    switch(status->opStatus)
+    {
+        case RX:
+            if(radio_checkRxDigitalSquelch())
+            {
+                platform_ledOn(GREEN);  // Red + green LEDs ("orange"): tone squelch open
+                platform_ledOn(RED);
+            }
+            else if(rfSqlOpen)
+            {
+                platform_ledOn(GREEN);  // Green LED only: RF squelch open
+                platform_ledOff(RED);
+            }
+            else
+            {
+                platform_ledOff(GREEN);
+                platform_ledOff(RED);
+            }
+
+            break;
+
+        case TX:
+            platform_ledOff(GREEN);
+            platform_ledOn(RED);
+            break;
+
+        default:
+            platform_ledOff(GREEN);
+            platform_ledOff(RED);
+            break;
+    }
+
+    // Sleep thread for 30ms for 33Hz update rate
+    sleepFor(0u, 30u);
+}
+
+bool OpMode_FM::rxSquelchOpen()
+{
+    return sqlOpen;
+}
