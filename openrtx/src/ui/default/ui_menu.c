@@ -847,8 +847,8 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
         mode_str = "M17";
     #endif
 
-    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
-              color_white, "APRS %s %s", freq_str, mode_str);
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              color_white, "%s %s", freq_str, mode_str);
 
     if(ui_state->edit_mode)
     {
@@ -867,14 +867,14 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
     }
     else
     {
-        /* GPS fix status. */
+        /* GPS fix status, on the right of the frequency line. */
         char gps_str[24] = { 0 };
         _ui_getAprsGpsString(gps_str, sizeof(gps_str));
-        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_RIGHT,
                   color_white, "%s", gps_str);
 
         /* Scrollable list of APRS settings and actions. */
-        point_t pos = layout.line3_pos;
+        point_t pos = layout.line2_pos;
         const int16_t list_bottom = CONFIG_SCREEN_HEIGHT - layout.bottom_h;
         uint8_t entries_in_screen = (list_bottom - pos.y) / layout.menu_h;
         if(entries_in_screen == 0)
