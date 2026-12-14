@@ -101,6 +101,31 @@ bool toneGen_beepLocked();
  */
 bool toneGen_toneBusy();
 
+/**
+ * Start the transmission of an AFSK bit stream.
+ *
+ * Samples are produced inside the 8.96 kHz timer interrupt and written to the
+ * PWM channel wired to the baseband chip, the same output used by the audio
+ * subsystem for MCU to radio transfers. No DMA stream is involved, so the
+ * caller never blocks.
+ *
+ * @param bits: bit packed stream, most significant bit first.
+ * @param bitLength: number of bits to transmit.
+ */
+void toneGen_afskStart(const uint8_t *bits, const size_t bitLength);
+
+/**
+ * Stop an AFSK transmission in progress and release the output pin.
+ */
+void toneGen_afskStop();
+
+/**
+ * Check whether an AFSK transmission is still in progress.
+ *
+ * @return true while the modulator is still producing samples.
+ */
+bool toneGen_afskBusy();
+
 
 #ifdef __cplusplus
 }

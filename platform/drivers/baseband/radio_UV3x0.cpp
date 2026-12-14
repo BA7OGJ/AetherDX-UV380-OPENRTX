@@ -199,7 +199,16 @@ void radio_enableTx()
         {
             FmConfig cfg = (config->bandwidth == BW_12_5) ? FmConfig::BW_12p5kHz
                                                           : FmConfig::BW_25kHz;
-            C6000.startAnalogTx(TxAudioSource::MIC, cfg | FmConfig::PREEMPH_EN);
+
+            /*
+             * Data transmission, such as an APRS beacon, is fed to the
+             * baseband chip through the MCU line input: select it instead of
+             * the microphone, without pre-emphasis, as done for M17.
+             */
+            if(config->txLineIn)
+                C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
+            else
+                C6000.startAnalogTx(TxAudioSource::MIC, cfg | FmConfig::PREEMPH_EN);
         }
             break;
 

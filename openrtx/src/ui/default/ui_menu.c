@@ -671,6 +671,48 @@ void _ui_drawMenuContacts(ui_state_t* ui_state)
     _ui_drawMenuList(ui_state->menu_selected, _ui_getContactName);
 }
 
+#ifdef CONFIG_APRS
+#ifndef CONFIG_APRS_SSID
+#define CONFIG_APRS_SSID 0
+#endif
+
+static int _ui_getAprsEntryName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if(index >= APRS_ENTRIES)
+        return -1;
+
+    if(index == APRS_CALLSIGN)
+        sniprintf(buf, max_len, "%s-%d", last_state.settings.callsign,
+                  CONFIG_APRS_SSID);
+    else
+        sniprintf(buf, max_len, "%s", "Send beacon");
+
+    return 0;
+}
+
+void _ui_drawMenuAprs(ui_state_t* ui_state)
+{
+    gfx_clearScreen();
+
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_white, "APRS");
+
+    if(ui_state->edit_mode)
+    {
+        /* Callsign being typed, mirroring the M17 callsign editor. */
+        gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
+                  color_white, "Callsign");
+
+        gfx_print(layout.line3_pos, layout.input_font, TEXT_ALIGN_CENTER,
+                  color_white, ui_state->new_callsign);
+    }
+    else
+    {
+        _ui_drawMenuList(ui_state->menu_selected, _ui_getAprsEntryName);
+    }
+}
+#endif
+
 #ifdef CONFIG_GPS
 void _ui_drawMenuGPS()
 {
@@ -865,21 +907,33 @@ void _ui_drawMenuAbout(ui_state_t* ui_state)
 {
     gfx_clearScreen();
 
-    point_t logo_pos;
-    if(CONFIG_SCREEN_HEIGHT >= 100)
-    {
-        logo_pos.x = 0;
-        logo_pos.y = CONFIG_SCREEN_HEIGHT / 5;
-        gfx_print(logo_pos, FONT_SIZE_12PT, TEXT_ALIGN_CENTER, yellow_fab413,
-                  "O P N\nR T X");
-    }
-    else
-    {
-        logo_pos.x = layout.horizontal_pad;
-        logo_pos.y = layout.line3_large_h;
-        gfx_print(logo_pos, layout.line3_large_font, TEXT_ALIGN_CENTER,
-                  yellow_fab413, currentLanguage->openRTX);
-    }
+    /*
+     * Product identification: this firmware is a derivative of OpenRTX, the
+     * authors list at the bottom of the screen is left untouched to credit
+     * the original project.
+     */
+    /*
+     * One gfx_print() call has a single colour, so the yellow headline and
+     * the white callsign/attribution block are two calls. The white block
+     * uses an embedded newline to stay a single field, like the old logo.
+     */
+    #if CONFIG_SCREEN_HEIGHT >= 100
+    point_t head_pos = {0, layout.top_pos.y};
+    gfx_print(head_pos, layout.top_font, TEXT_ALIGN_CENTER, yellow_fab413,
+              "AetherDX for UV380");
+
+    head_pos.y += layout.menu_h;
+    gfx_print(head_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+              "%s\nbased on OpenRTX", last_state.settings.callsign);
+    #else
+    point_t head_pos = {0, layout.top_pos.y};
+    gfx_print(head_pos, layout.menu_font, TEXT_ALIGN_CENTER, yellow_fab413,
+              "AetherDX");
+
+    head_pos.y += layout.menu_h;
+    gfx_print(head_pos, layout.menu_font, TEXT_ALIGN_CENTER, color_white,
+              "%s", last_state.settings.callsign);
+    #endif
 
     point_t pos = {CONFIG_SCREEN_WIDTH / 7, CONFIG_SCREEN_HEIGHT - (layout.menu_h * 3) - 5};
     uint8_t entries_in_screen = (CONFIG_SCREEN_HEIGHT - 1 - pos.y) / layout.menu_h + 1;

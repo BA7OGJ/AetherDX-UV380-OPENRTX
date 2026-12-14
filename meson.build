@@ -1,7 +1,7 @@
 ##
 ## OpenRTX - Modular Open Source Radio Firmware
 ##
-project('OpenRTX', ['c', 'cpp'],
+project('AetherDX', ['c', 'cpp'],
   version : '0.5.0',
   default_options : ['warning_level=3', 'b_staticpic=false'])
 
@@ -75,7 +75,10 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/PacketDeframer.cpp',
                'openrtx/src/protocols/M17/PacketFramer.cpp',
                'openrtx/src/protocols/M17/SmsPacket.cpp',
-               'openrtx/src/protocols/M17/MessageSource.cpp']
+               'openrtx/src/protocols/M17/MessageSource.cpp',
+               'openrtx/src/protocols/APRS/Ax25Frame.cpp',
+               'openrtx/src/protocols/APRS/Afsk1200.cpp',
+               'openrtx/src/protocols/APRS/AprsBeacon.cpp']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -162,7 +165,7 @@ r = run_command('git', 'describe', '--tags', '--dirty', '--always')
 if r.returncode() != 0
   # it failed
 endif
-git_version  = '"'+r.stdout().strip()+'"'
+git_version  = '"AetherDX '+r.stdout().strip()+'"'
 openrtx_def += {'GIT_VERSION': git_version}
 
 ##
@@ -1295,6 +1298,12 @@ ringbuf_test = executable('ringbuf_test',
                           sources : ['tests/unit/ringbuf.cpp'],
                           kwargs  : unit_test_opts)
 
+# APRS beacon generator, used to check the AX.25 and AFSK code with an
+# external decoder such as multimon-ng.
+aprs_gen_tool = executable('aprs_gen_tool',
+                           sources : unit_test_src + ['tests/platform/aprs_gen.cpp'],
+                           kwargs  : unit_test_opts)
+
 rtx_tx_disable_test = executable('rtx_tx_disable_test',
                                   sources : unit_test_src + ['tests/unit/rtx_tx_disable.cpp'],
                                   kwargs  : unit_test_opts)
@@ -1366,3 +1375,8 @@ test('M17 SMS Packet Test', m17_sms_packet_test)
 test('M17 Packet OpMode Test', m17_packet_opmode_test)
 test('Messages Test', messages_test)
 test('M17 SMS Source Test', m17_sms_test)
+
+aprs_test = executable('aprs_test',
+                       sources : unit_test_src + ['tests/unit/APRS.cpp'],
+                       kwargs  : unit_test_opts)
+test('APRS AX.25 and AFSK Test', aprs_test)

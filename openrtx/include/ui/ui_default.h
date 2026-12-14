@@ -38,6 +38,7 @@ enum uiScreen
     MENU_CHANNEL,
     MENU_CONTACTS,
     MENU_GPS,
+    MENU_APRS,
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -75,6 +76,9 @@ enum menuItems
 #ifdef CONFIG_GPS
     M_GPS,
 #endif
+#ifdef CONFIG_APRS
+    M_APRS,
+#endif
 #ifdef CONFIG_MESSAGES
     M_MESSAGES,
 #endif
@@ -82,6 +86,18 @@ enum menuItems
     M_INFO,
     M_ABOUT
 };
+
+#ifdef CONFIG_APRS
+/**
+ * Entries of the APRS page.
+ */
+enum aprsMenuItems
+{
+    APRS_CALLSIGN = 0,  ///< Source callsign, editable.
+    APRS_SEND,          ///< Send one beacon now.
+    APRS_ENTRIES        ///< Number of entries in the page.
+};
+#endif
 
 enum settingsItems
 {

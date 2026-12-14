@@ -39,6 +39,17 @@ extern const struct Adc adc1;
 #define CONFIG_GPS_STM32_USART1
 #define CONFIG_NMEA_RBUF_SIZE 128
 
+/*
+ * APRS beacon transmitter.
+ *
+ * The source address is taken from the callsign setting, the SSID and the
+ * status text are fixed for the time being.
+ */
+#define CONFIG_APRS
+#define CONFIG_APRS_SSID 9
+#define CONFIG_APRS_CALLSIGN "BA7OGJ"
+#define CONFIG_APRS_STATUS_TEXT "OpenRTX APRS test"
+
 /* Screen dimensions */
 #define CONFIG_SCREEN_WIDTH 160
 #define CONFIG_SCREEN_HEIGHT 128
@@ -51,7 +62,7 @@ extern const struct Adc adc1;
 #define CONFIG_BAT_NCELLS 2
 
 /* Device supports M17 mode */
-#define CONFIG_M17
+// #define CONFIG_M17
 
 /* Microphone audio input */
 #define CONFIG_MIC_GAIN 32
@@ -85,6 +96,6 @@ extern const struct Adc adc1;
 
 /* Message inbox and M17 SMS. */
 #define CONFIG_MESSAGES
-#define CONFIG_M17_SMS
+// #define CONFIG_M17_SMS
 
 #endif /* HWCONFIG_H */

@@ -25,7 +25,7 @@ typedef struct {
     uint8_t pttDisable : 1; /**< PTT/voice TX gate              */
     uint8_t scan       : 1; /**< Scan enabled                   */
     uint8_t opStatus   : 2; /**< Operating status (OFF, ...)    */
-    uint8_t            : 1; /**< Padding to 8 bits              */
+    uint8_t txLineIn   : 1; /**< TX audio from the MCU line input */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */

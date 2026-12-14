@@ -77,11 +77,32 @@ public:
 
 private:
 
+    /**
+     * State of the APRS beacon transmitter.
+     */
+    enum BeaconState
+    {
+        BEACON_IDLE,    ///< No beacon in progress.
+        BEACON_TXDELAY, ///< Transmitter keyed, waiting for the modulator.
+        BEACON_SENDING, ///< Bit stream being modulated.
+        BEACON_TAIL,    ///< Waiting the tail time before unkeying.
+    };
+
+    /**
+     * Advance the APRS beacon state machine, if enabled on this target.
+     *
+     * @param status: pointer to the current RTX status.
+     */
+    void updateBeacon(rtxStatus_t *const status);
+
     bool   rfSqlOpen;   ///< Flag for RF squelch status (analog squelch).
     bool   sqlOpen;     ///< Flag for squelch status.
     bool   enterRx;     ///< Flag for RX management.
     pathId rxAudioPath; ///< Audio path ID for RX
     pathId txAudioPath; ///< Audio path ID for TX
+    BeaconState beaconState; ///< APRS beacon transmitter state.
+    uint8_t     beaconTimer; ///< Countdown used by the beacon timeouts.
+    uint16_t    beaconSteps; ///< Time spent modulating, for the abort watchdog.
 };
 
 #endif /* OPMODE_FM_H */

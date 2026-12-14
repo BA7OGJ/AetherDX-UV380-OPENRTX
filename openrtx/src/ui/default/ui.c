@@ -53,6 +53,7 @@
 #include <math.h>
 #include "ui/ui_default.h"
 #include "rtx/rtx.h"
+#include "protocols/APRS/aprs_beacon.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
 #include "interfaces/cps_io.h"
@@ -85,6 +86,9 @@ extern void _ui_drawMenuContacts(ui_state_t* ui_state);
 #ifdef CONFIG_GPS
 extern void _ui_drawMenuGPS();
 extern void _ui_drawSettingsGPS(ui_state_t* ui_state);
+#endif
+#ifdef CONFIG_APRS
+extern void _ui_drawMenuAprs(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsAccessibility(ui_state_t* ui_state);
 extern void _ui_drawMenuSettings(ui_state_t* ui_state);
@@ -123,6 +127,9 @@ const char *menu_items[] =
     "Contacts",
 #ifdef CONFIG_GPS
     "GPS",
+#endif
+#ifdef CONFIG_APRS
+    "APRS",
 #endif
 #ifdef CONFIG_MESSAGES
     "Messages",
@@ -1318,18 +1325,21 @@ void ui_drawSplashScreen()
     gfx_clearScreen();
 
     #if CONFIG_SCREEN_HEIGHT > 64
-    static const point_t    logo_orig = {0, (CONFIG_SCREEN_HEIGHT / 2) - 6};
+    static const point_t    logo_orig = {0, (CONFIG_SCREEN_HEIGHT / 2) - 20};
+    static const point_t    sub_orig  = {0, (CONFIG_SCREEN_HEIGHT / 2) + 2};
     static const point_t    call_orig = {0, CONFIG_SCREEN_HEIGHT - 8};
     static const fontSize_t logo_font = FONT_SIZE_12PT;
     static const fontSize_t call_font = FONT_SIZE_8PT;
     #else
     static const point_t    logo_orig = {0, 19};
+    static const point_t    sub_orig  = {0, 32};
     static const point_t    call_orig = {0, CONFIG_SCREEN_HEIGHT - 8};
     static const fontSize_t logo_font = FONT_SIZE_8PT;
     static const fontSize_t call_font = FONT_SIZE_6PT;
     #endif
 
-    gfx_print(logo_orig, logo_font, TEXT_ALIGN_CENTER, yellow_fab413, "O P N\nR T X");
+    gfx_print(logo_orig, logo_font, TEXT_ALIGN_CENTER, yellow_fab413, "AetherDX");
+    gfx_print(sub_orig,  call_font, TEXT_ALIGN_CENTER, color_white, "for UV380");
     gfx_print(call_orig, call_font, TEXT_ALIGN_CENTER, color_white, state.settings.callsign);
 
     vp_announceSplashScreen();
@@ -1863,6 +1873,11 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = MENU_GPS;
                             break;
 #endif
+#ifdef CONFIG_APRS
+                        case M_APRS:
+                            state.ui_screen = MENU_APRS;
+                            break;
+#endif
 #ifdef CONFIG_MESSAGES
                         case M_MESSAGES:
                             state.ui_screen = MESSAGES_LIST;
@@ -1956,6 +1971,60 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_TOP);
                 break;
+#ifdef CONFIG_APRS
+            // APRS menu screen: callsign entry and beacon transmission
+            case MENU_APRS:
+                if(ui_state.edit_mode)
+                {
+                    if(msg.keys & KEY_ENTER)
+                    {
+                        _ui_textInputConfirm(ui_state.new_callsign);
+                        strncpy(state.settings.callsign, ui_state.new_callsign, 9);
+                        state.settings.callsign[9] = '\0';
+                        ui_state.edit_mode = false;
+                        *sync_rtx = true;
+                    }
+                    else if(msg.keys & KEY_ESC)
+                    {
+                        ui_state.edit_mode = false;
+                    }
+                    else if(msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
+                            msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT)
+                    {
+                        _ui_textInputDel(ui_state.new_callsign);
+                    }
+                    else if(input_isCharPressed(msg))
+                    {
+                        /* Six characters plus terminator, no SSID. */
+                        _ui_textInputKeypad(ui_state.new_callsign, 7, msg, true);
+                    }
+                }
+                else
+                {
+                    if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                        _ui_menuUp(APRS_ENTRIES);
+                    else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                        _ui_menuDown(APRS_ENTRIES);
+                    else if(msg.keys & KEY_ENTER)
+                    {
+                        if(ui_state.menu_selected == APRS_CALLSIGN)
+                        {
+                            _ui_textInputReset(ui_state.new_callsign,
+                                               sizeof(ui_state.new_callsign));
+                            ui_state.edit_mode = true;
+                        }
+                        else
+                        {
+                            aprs_requestBeacon();
+                        }
+                    }
+                    else if(msg.keys & KEY_ESC)
+                    {
+                        _ui_menuBack(MENU_TOP);
+                    }
+                }
+                break;
+#endif
 #ifdef CONFIG_GPS
             // GPS menu screen
             case MENU_GPS:
@@ -2728,6 +2797,12 @@ bool ui_updateGUI()
         // GPS menu screen
         case MENU_GPS:
             _ui_drawMenuGPS();
+            break;
+#endif
+#ifdef CONFIG_APRS
+        // APRS menu screen
+        case MENU_APRS:
+            _ui_drawMenuAprs(&ui_state);
             break;
 #endif
         // Settings menu screen

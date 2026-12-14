@@ -47,6 +47,7 @@ void rtx_init(pthread_mutex_t *m)
     rtxStatus.txTone = 0;
     rtxStatus.invertRxPhase = false;
     rtxStatus.lsfOk = false;
+    rtxStatus.txLineIn = 0;
     rtxStatus.M17_src[0] = '\0';
     rtxStatus.M17_dst[0] = '\0';
     rtxStatus.M17_link[0] = '\0';
@@ -101,8 +102,10 @@ void rtx_task()
         if (newCnf != NULL) {
             // Copy new configuration and override opStatus flags
             uint8_t tmp = rtxStatus.opStatus;
+            uint8_t lineIn = rtxStatus.txLineIn;
             memcpy(&rtxStatus, newCnf, sizeof(rtxStatus_t));
             rtxStatus.opStatus = tmp;
+            rtxStatus.txLineIn = lineIn;
 
             reconfigure = true;
             newCnf = NULL;
@@ -135,6 +138,7 @@ void rtx_task()
 
             currMode->disable();
             rtxStatus.opStatus = OFF;
+            rtxStatus.txLineIn = 0;
 
             switch (rtxStatus.opMode) {
                 case OPMODE_NONE:
