@@ -928,6 +928,33 @@ int _ui_handleToneSelectScroll(bool direction_up)
     return 1;
 }
 
+static void _ui_adjustSquelch(const int8_t delta, bool *sync_rtx)
+{
+    enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
+
+    if(delta > 0)
+    {
+        if(state.channel.sqlLevel > SLEVEL_MAX)
+            state.channel.sqlLevel = SLEVEL_MAX;
+
+        if(state.channel.sqlLevel < SLEVEL_MAX)
+        {
+            state.channel.sqlLevel += 1;
+            *sync_rtx = true;
+            vp_announceSquelch(state.channel.sqlLevel, queueFlags);
+        }
+    }
+    else if(delta < 0)
+    {
+        if(state.channel.sqlLevel > 0)
+        {
+            state.channel.sqlLevel -= 1;
+            *sync_rtx = true;
+            vp_announceSquelch(state.channel.sqlLevel, queueFlags);
+        }
+    }
+}
+
 static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
 {
     // If there is no keyboard left and right select the menu entry to edit
@@ -1064,6 +1091,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             break;
     }
 
+#if defined(PLATFORM_TTWRPLUS) || defined(CONFIG_KNOB_ABSOLUTE)
 #if defined(PLATFORM_TTWRPLUS)
     if(msg.keys & KEY_VOLDOWN)
 #else
@@ -1105,6 +1133,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             vp_announceSquelch(state.channel.sqlLevel, queueFlags);
         }
     }
+#endif // defined(PLATFORM_TTWRPLUS) || defined(CONFIG_KNOB_ABSOLUTE)
 }
 
 static void _ui_menuUp(uint8_t menu_entries)
@@ -1573,7 +1602,14 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 else
                 {
-                    if(msg.keys & KEY_ENTER)
+                    if((msg.keys & KEY_F1) &&
+                       (msg.keys & (KNOB_LEFT | KNOB_RIGHT)))
+                    {
+                        _ui_adjustSquelch((msg.keys & KNOB_RIGHT) ? 1 : -1,
+                                          sync_rtx);
+                        f1Handled = true;
+                    }
+                    else if(msg.keys & KEY_ENTER)
                     {
                         // Save current main state
                         ui_state.last_main_state = state.ui_screen;
@@ -1779,7 +1815,14 @@ void ui_updateFSM(bool *sync_rtx)
                 }
                 else
                 {
-                    if(msg.keys & KEY_ENTER)
+                    if((msg.keys & KEY_F1) &&
+                       (msg.keys & (KNOB_LEFT | KNOB_RIGHT)))
+                    {
+                        _ui_adjustSquelch((msg.keys & KNOB_RIGHT) ? 1 : -1,
+                                          sync_rtx);
+                        f1Handled = true;
+                    }
+                    else if(msg.keys & KEY_ENTER)
                     {
                         // Save current main state
                         ui_state.last_main_state = state.ui_screen;
