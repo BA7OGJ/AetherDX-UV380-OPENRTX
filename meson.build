@@ -79,6 +79,10 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/APRS/Ax25Frame.cpp',
                'openrtx/src/protocols/APRS/Afsk1200.cpp',
                'openrtx/src/protocols/APRS/AprsBeacon.cpp',
+               'openrtx/src/protocols/APRS/AprsRx.cpp',
+               'openrtx/src/protocols/APRS/Demodulator.cpp',
+               'openrtx/src/protocols/APRS/FrameDecoder.cpp',
+               'openrtx/src/protocols/APRS/Slicer.cpp',
                'openrtx/src/protocols/APRS/aprs_rx_store.c']
 
 openrtx_inc = ['openrtx/include', 'platform']
@@ -1381,3 +1385,14 @@ aprs_test = executable('aprs_test',
                        sources : unit_test_src + ['tests/unit/APRS.cpp'],
                        kwargs  : unit_test_opts)
 test('APRS AX.25 and AFSK Test', aprs_test)
+
+# The APRS receive decoder reads the recorded baseband asset, whose directory
+# is passed as an absolute path so the test does not depend on the working
+# directory it is run from.
+aprs_rx_test_opts = unit_test_opts + {
+  'cpp_args' : linux_cpp_args +
+    ['-DAPRS_ASSET_DIR="' + meson.project_source_root() / 'tests/unit/assets' + '"']}
+aprs_rx_test = executable('aprs_rx_test',
+                          sources : unit_test_src + ['tests/unit/APRS_rx.cpp'],
+                          kwargs  : aprs_rx_test_opts)
+test('APRS RX Decoder Test', aprs_rx_test)
