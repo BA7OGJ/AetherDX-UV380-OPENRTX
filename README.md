@@ -66,6 +66,11 @@ AetherDX 的固件源码与构建产物请以本仓库为准：
 关于如何为硬件编译 OpenRTX 固件以及在 Linux 上运行模拟器，请参阅上游网站的
 [编译说明](https://openrtx.org/#/compiling) 页面。
 
+## 开发资料
+
+- [OpenGD77 代码解析](docs/aetherdx/OpenGD77-代码解析.md)：面向 AetherDX 的 OpenGD77
+  只读代码分析、模块拆分与可借鉴点记录，供后续修改和移植时参考。
+
 ## 编译
 
 固件使用 Meson 构建，Linux 模拟器与 ARM 交叉编译均支持：
