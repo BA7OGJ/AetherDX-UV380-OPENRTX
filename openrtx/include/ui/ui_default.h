@@ -16,6 +16,7 @@
 #include "hwconfig.h"
 #include "core/ui.h"
 #include "core/messages.h"
+#include "protocols/APRS/aprs_beacon.h"
 
 // Maximum menu entry length
 #define MAX_ENTRY_LEN 21
@@ -39,6 +40,7 @@ enum uiScreen
     MENU_CONTACTS,
     MENU_GPS,
     MENU_APRS,
+    MENU_APRS_RX,
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -94,6 +96,12 @@ enum menuItems
 enum aprsMenuItems
 {
     APRS_CALLSIGN = 0,  ///< Source callsign, editable.
+    APRS_SSID,          ///< Source SSID, in range 0 - 15.
+    APRS_COMMENT,       ///< Beacon comment or status text, editable.
+    APRS_BEACON,        ///< Automatic beacon interval.
+    APRS_PATH,          ///< Digipeater path.
+    APRS_RX,            ///< Receive decoder enabled.
+    APRS_LAST,          ///< Most recent received packet.
     APRS_SEND,          ///< Send one beacon now.
     APRS_ENTRIES        ///< Number of entries in the page.
 };
@@ -251,6 +259,7 @@ typedef struct ui_state_t
     char new_time_buf[9];
 #endif
     char new_callsign[10];
+    char new_aprs_comment[APRS_MAX_COMMENT_LEN + 1];
     freq_t new_offset;
     // Which state to return to when we exit menu
     uint8_t last_main_state;
@@ -290,6 +299,7 @@ extern layout_t layout;
 extern state_t last_state;
 extern bool    macro_latched;
 extern const char *menu_items[];
+extern const char *aprs_items[];
 extern const char *settings_items[];
 extern const char *display_items[];
 extern const char *settings_gps_items[];

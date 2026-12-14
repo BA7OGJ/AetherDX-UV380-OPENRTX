@@ -40,10 +40,10 @@ extern const struct Adc adc1;
 #define CONFIG_NMEA_RBUF_SIZE 128
 
 /*
- * APRS beacon transmitter.
+ * APRS transceiver.
  *
- * The source address is taken from the callsign setting, the SSID and the
- * status text are fixed for the time being.
+ * The source address is taken from the callsign setting; SSID, path, comment
+ * and beacon interval are user settings with the values below as defaults.
  */
 #define CONFIG_APRS
 #define CONFIG_APRS_SSID 9

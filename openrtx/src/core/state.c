@@ -62,6 +62,10 @@ static bool debouncer_update(struct debouncer *db, const void *data,
 static void migrateSettings(struct settings *new_settings,
                             const settings_t *old_settings)
 {
+    /* Start from defaults so that fields not present in the old store are
+     * initialized instead of being left uninitialized. */
+    *new_settings = default_settings;
+
     new_settings->brightness = old_settings->brightness;
     new_settings->contrast = old_settings->contrast;
     new_settings->voxLevel = old_settings->voxLevel;
@@ -185,6 +189,21 @@ void state_init()
     if (state.settings.brightness > 100) {
         state.settings.brightness = 100;
     }
+
+#ifdef CONFIG_APRS
+    // Keep APRS settings within the ranges accepted by the beacon builder.
+    if (state.settings.aprsSsid > 15) {
+        state.settings.aprsSsid = 15;
+    }
+    if (state.settings.aprsBeaconInterval >= APRS_BEACON_INTERVAL_COUNT) {
+        state.settings.aprsBeaconInterval = 0;
+    }
+    if (state.settings.aprsPath >= APRS_PATH_COUNT) {
+        state.settings.aprsPath = APRS_PATH_WIDE1_1;
+    }
+    state.settings.aprsRxEnabled = (state.settings.aprsRxEnabled != 0);
+    state.settings.aprsComment[APRS_MAX_COMMENT_LEN] = '\0';
+#endif
 
     debouncer_init(&settingsDb, &state.settings, sizeof(settings_t));
     debouncer_init(&vfoDb, &state.channel, sizeof(channel_t));

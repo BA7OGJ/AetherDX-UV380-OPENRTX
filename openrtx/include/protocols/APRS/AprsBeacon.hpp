@@ -12,6 +12,7 @@
 #endif
 
 #include "protocols/APRS/Ax25Frame.hpp"
+#include "protocols/APRS/aprs_beacon.h"
 
 namespace aprs
 {
@@ -28,10 +29,12 @@ namespace aprs
  * @param callsign: source callsign, at most six characters.
  * @param ssid: source SSID, in range 0 - 15.
  * @param text: status text, at most 60 characters.
+ * @param path: digipeater path, one of the AprsPath values.
  * @return true on success, false on invalid arguments.
  */
 bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
-                       const uint8_t ssid, const char *text);
+                       const uint8_t ssid, const char *text,
+                       const uint8_t path = APRS_PATH_WIDE1_1);
 
 /**
  * Build an APRS position beacon, carrying latitude, longitude and a free text
@@ -49,11 +52,13 @@ bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
  * @param longitude: longitude in millionths of a degree, positive east, in
  * range -180000000 to 180000000.
  * @param comment: free text comment appended to the position.
+ * @param path: digipeater path, one of the AprsPath values.
  * @return true on success, false on invalid arguments.
  */
 bool buildPositionBeacon(Ax25Frame &frame, const char *callsign,
                          const uint8_t ssid, const int32_t latitude,
-                         const int32_t longitude, const char *comment);
+                         const int32_t longitude, const char *comment,
+                         const uint8_t path = APRS_PATH_WIDE1_1);
 
 /**
  * Request the transmission of one beacon.

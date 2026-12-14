@@ -85,7 +85,8 @@ void _setVolume()
 #endif
 
 OpMode_FM::OpMode_FM() : rfSqlOpen(false), sqlOpen(false), enterRx(true),
-                         beaconState(BEACON_IDLE), beaconTimer(0), beaconSteps(0)
+                         beaconState(BEACON_IDLE), beaconTimer(0), beaconSteps(0),
+                         beaconAutoTicks(0)
 {
 }
 
@@ -104,6 +105,7 @@ void OpMode_FM::enable()
     // Never carry a beacon across an operating mode change.
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
+    beaconAutoTicks = 0;
     #endif
 }
 
@@ -116,6 +118,7 @@ void OpMode_FM::disable()
     #ifdef CONFIG_APRS
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
+    beaconAutoTicks = 0;
     #endif
 
     audioPath_release(rxAudioPath);
@@ -156,7 +159,38 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
         case BEACON_IDLE:
         {
             if(aprs::takeBeaconRequest() == false)
+            {
+                /*
+                 * Periodic beacon: the interval is stored as an index into
+                 * the minute table, zero meaning manual transmission only.
+                 * The timer only advances while the radio is in RX, so it
+                 * never keys the transmitter while the mode is shutting down.
+                 */
+                uint8_t intervalIdx = state.settings.aprsBeaconInterval;
+                if (intervalIdx >= APRS_BEACON_INTERVAL_COUNT)
+                    intervalIdx = 0;
+
+                const uint32_t interval =
+                    aprs_beacon_intervals[intervalIdx];
+
+                if ((interval > 0) && (status->opStatus == RX) &&
+                    (status->txDisable == 0))
+                {
+                    beaconAutoTicks++;
+                    if (beaconAutoTicks >= (interval * 2000UL))
+                    {
+                        beaconAutoTicks = 0;
+                        aprs::requestBeacon();
+                    }
+                }
+                else
+                {
+                    beaconAutoTicks = 0;
+                }
                 return;
+            }
+
+            beaconAutoTicks = 0;
 
             /*
              * Respect the hard lockout and never take the transmitter away
@@ -174,6 +208,16 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
             if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
                 callsign = CONFIG_APRS_CALLSIGN;
 
+            const uint8_t ssid = state.settings.aprsSsid & 0x0F;
+
+            uint8_t path = state.settings.aprsPath;
+            if (path >= APRS_PATH_COUNT)
+                path = APRS_PATH_WIDE1_1;
+
+            const char *comment = state.settings.aprsComment;
+            if (comment[0] == '\0')
+                comment = CONFIG_APRS_STATUS_TEXT;
+
             bool beaconBuilt = false;
 
             #ifdef CONFIG_GPS
@@ -188,18 +232,17 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
                (state.gps_data.fix_quality != FIX_QUALITY_ESTIMATED))
             {
                 beaconBuilt = aprs::buildPositionBeacon(
-                                  beaconFrame, callsign, CONFIG_APRS_SSID,
+                                  beaconFrame, callsign, ssid,
                                   state.gps_data.latitude,
                                   state.gps_data.longitude,
-                                  CONFIG_APRS_STATUS_TEXT);
+                                  comment, path);
             }
             #endif
 
             if(beaconBuilt == false)
             {
                 beaconBuilt = aprs::buildStatusBeacon(
-                                  beaconFrame, callsign, CONFIG_APRS_SSID,
-                                  CONFIG_APRS_STATUS_TEXT);
+                                  beaconFrame, callsign, ssid, comment, path);
             }
 
             if(beaconBuilt == false)

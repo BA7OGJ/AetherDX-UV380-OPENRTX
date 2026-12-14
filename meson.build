@@ -78,7 +78,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/M17/MessageSource.cpp',
                'openrtx/src/protocols/APRS/Ax25Frame.cpp',
                'openrtx/src/protocols/APRS/Afsk1200.cpp',
-               'openrtx/src/protocols/APRS/AprsBeacon.cpp']
+               'openrtx/src/protocols/APRS/AprsBeacon.cpp',
+               'openrtx/src/protocols/APRS/aprs_rx_store.c']
 
 openrtx_inc = ['openrtx/include', 'platform']
 

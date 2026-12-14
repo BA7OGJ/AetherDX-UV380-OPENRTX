@@ -16,7 +16,7 @@ namespace aprs
 static volatile bool beaconRequest = false;
 
 /** Maximum length of the status text. */
-static constexpr size_t MAX_STATUS_TEXT = 60;
+static constexpr size_t MAX_STATUS_TEXT = APRS_MAX_COMMENT_LEN;
 
 /** Largest absolute latitude, in millionths of a degree. */
 static constexpr int32_t MAX_LATITUDE = 90000000;
@@ -62,8 +62,36 @@ static size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
     return static_cast< size_t >(ret);
 }
 
+/**
+ * Append the digipeater addresses selected by an APRS path setting.
+ *
+ * @param frame: frame to be filled.
+ * @param path: digipeater path, one of the AprsPath values.
+ * @return true on success, false on invalid arguments.
+ */
+static bool addPath(Ax25Frame &frame, const uint8_t path)
+{
+    switch(path)
+    {
+        case APRS_PATH_DIRECT:
+            return true;
+
+        case APRS_PATH_WIDE1_1:
+            return frame.addDigipeater("WIDE1", 1);
+
+        case APRS_PATH_WIDE1_1_WIDE2_1:
+            if (frame.addDigipeater("WIDE1", 1) == false)
+                return false;
+            return frame.addDigipeater("WIDE2", 1);
+
+        default:
+            return false;
+    }
+}
+
 bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
-                       const uint8_t ssid, const char *text)
+                       const uint8_t ssid, const char *text,
+                       const uint8_t path)
 {
     if ((callsign == nullptr) || (text == nullptr))
         return false;
@@ -79,7 +107,7 @@ bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
     if (frame.setSource(callsign, ssid) == false)
         return false;
 
-    if (frame.addDigipeater("WIDE1", 1) == false)
+    if (addPath(frame, path) == false)
         return false;
 
     char info[MAX_STATUS_TEXT + 2];
@@ -91,7 +119,8 @@ bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
 
 bool buildPositionBeacon(Ax25Frame &frame, const char *callsign,
                          const uint8_t ssid, const int32_t latitude,
-                         const int32_t longitude, const char *comment)
+                         const int32_t longitude, const char *comment,
+                         const uint8_t path)
 {
     if ((callsign == nullptr) || (comment == nullptr))
         return false;
@@ -111,7 +140,7 @@ bool buildPositionBeacon(Ax25Frame &frame, const char *callsign,
     if (frame.setSource(callsign, ssid) == false)
         return false;
 
-    if (frame.addDigipeater("WIDE1", 1) == false)
+    if (addPath(frame, path) == false)
         return false;
 
     char lat[12];
@@ -149,3 +178,9 @@ extern "C" void aprs_requestBeacon(void)
 {
     aprs::requestBeacon();
 }
+
+extern "C" const uint8_t
+aprs_beacon_intervals[APRS_BEACON_INTERVAL_COUNT] =
+{
+    0, 1, 2, 5, 10, 30
+};

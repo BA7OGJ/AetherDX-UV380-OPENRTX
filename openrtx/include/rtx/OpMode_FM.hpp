@@ -103,6 +103,7 @@ private:
     BeaconState beaconState; ///< APRS beacon transmitter state.
     uint8_t     beaconTimer; ///< Countdown used by the beacon timeouts.
     uint16_t    beaconSteps; ///< Time spent modulating, for the abort watchdog.
+    uint32_t    beaconAutoTicks; ///< Update steps since the last periodic beacon.
 };
 
 #endif /* OPMODE_FM_H */

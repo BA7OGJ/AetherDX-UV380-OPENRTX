@@ -17,6 +17,7 @@
 #include "core/memory_profiling.h"
 #include "ui/ui_strings.h"
 #include "core/voicePromptUtils.h"
+#include "protocols/APRS/aprs_rx_store.h"
 
 #ifdef PLATFORM_TTWRPLUS
 #include "drivers/baseband/SA8x8.h"
@@ -685,18 +686,99 @@ static int _ui_getAprsEntryName(char *buf, uint8_t max_len, uint8_t index)
     if(index >= APRS_ENTRIES)
         return -1;
 
-    if(index == APRS_CALLSIGN)
+    sniprintf(buf, max_len, "%s", aprs_items[index]);
+    return 0;
+}
+
+/**
+ * @brief Format the APRS callsign and SSID for display.
+ *
+ * @param buf: destination buffer.
+ * @param len: destination buffer size.
+ */
+static void _ui_getAprsCallSign(char *buf, const size_t len)
+{
+    const char *callsign = last_state.settings.callsign;
+
+    /* Match the fallback used by the beacon builder in OpMode_FM. */
+    if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
+        callsign = CONFIG_APRS_CALLSIGN;
+
+    sniprintf(buf, len, "%s-%u", callsign, last_state.settings.aprsSsid);
+}
+
+/**
+ * @brief Get the value shown for an APRS page entry.
+ *
+ * @param buf: destination buffer.
+ * @param max_len: destination buffer size.
+ * @param index: entry index.
+ * @return 0 on success, -1 if the index is out of range.
+ */
+static int _ui_getAprsValueName(char *buf, uint8_t max_len, uint8_t index)
+{
+    if(index >= APRS_ENTRIES)
+        return -1;
+
+    switch(index)
     {
-        const char *callsign = last_state.settings.callsign;
+        case APRS_CALLSIGN:
+            _ui_getAprsCallSign(buf, max_len);
+            break;
 
-        /* Match the fallback used by the beacon builder in OpMode_FM. */
-        if((callsign[0] == '\0') || (strcmp(callsign, "N0CALL") == 0))
-            callsign = CONFIG_APRS_CALLSIGN;
+        case APRS_SSID:
+            sniprintf(buf, max_len, "%u", last_state.settings.aprsSsid);
+            break;
 
-        sniprintf(buf, max_len, "%s-%d", callsign, CONFIG_APRS_SSID);
+        case APRS_COMMENT:
+            sniprintf(buf, max_len, "%s", last_state.settings.aprsComment);
+            break;
+
+        case APRS_BEACON:
+        {
+            uint8_t idx = last_state.settings.aprsBeaconInterval;
+            if(idx >= APRS_BEACON_INTERVAL_COUNT)
+                idx = 0;
+            const uint8_t interval = aprs_beacon_intervals[idx];
+            if(interval == 0)
+                sniprintf(buf, max_len, "Manual");
+            else
+                sniprintf(buf, max_len, "%u min", interval);
+            break;
+        }
+
+        case APRS_PATH:
+        {
+            static const char *const paths[APRS_PATH_COUNT] =
+            {
+                "Direct", "WIDE1-1", "W1-1,W2-1"
+            };
+            uint8_t path = last_state.settings.aprsPath;
+            if(path >= APRS_PATH_COUNT)
+                path = APRS_PATH_WIDE1_1;
+            sniprintf(buf, max_len, "%s", paths[path]);
+            break;
+        }
+
+        case APRS_RX:
+            sniprintf(buf, max_len, "%s",
+                      (last_state.settings.aprsRxEnabled) ? "On" : "Off");
+            break;
+
+        case APRS_LAST:
+        {
+            const uint8_t count = aprsRxStoreCount();
+            if(count == 0)
+                sniprintf(buf, max_len, "None");
+            else
+                sniprintf(buf, max_len, "%u pkt", count);
+            break;
+        }
+
+        default:
+            buf[0] = '\0';
+            break;
     }
-    else
-        sniprintf(buf, max_len, "%s", "Send beacon");
 
     return 0;
 }
@@ -763,12 +845,18 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
 
     if(ui_state->edit_mode)
     {
-        /* Callsign being typed. */
+        /* Callsign or comment being typed. */
+        const bool editingCallsign =
+            (ui_state->menu_selected == APRS_CALLSIGN);
+
         gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  color_white, "Callsign");
+                  color_white, "%s",
+                  editingCallsign ? "Callsign" : "Comment");
 
         gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
-                  color_white, ui_state->new_callsign);
+                  color_white, "%s",
+                  editingCallsign ? ui_state->new_callsign
+                                  : ui_state->new_aprs_comment);
     }
     else
     {
@@ -778,13 +866,27 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
         gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
                   color_white, "%s", gps_str);
 
-        /* Callsign and beacon trigger entries. */
+        /* Scrollable list of APRS settings and actions. */
         point_t pos = layout.line3_pos;
-        char entry_buf[MAX_ENTRY_LEN] = "";
+        const int16_t list_bottom = CONFIG_SCREEN_HEIGHT - layout.bottom_h;
+        uint8_t entries_in_screen = (list_bottom - pos.y) / layout.menu_h;
+        if(entries_in_screen == 0)
+            entries_in_screen = 1;
 
-        for(uint8_t i = 0; i < APRS_ENTRIES; i++)
+        uint8_t scroll = 0;
+        if(ui_state->menu_selected >= entries_in_screen)
+            scroll = ui_state->menu_selected - entries_in_screen + 1;
+
+        char entry_buf[MAX_ENTRY_LEN] = "";
+        char value_buf[MAX_ENTRY_LEN] = "";
+
+        for(uint8_t i = scroll; i < APRS_ENTRIES; i++)
         {
+            if((i - scroll) >= entries_in_screen)
+                break;
+
             _ui_getAprsEntryName(entry_buf, sizeof(entry_buf), i);
+            _ui_getAprsValueName(value_buf, sizeof(value_buf), i);
 
             color_t text_color = color_white;
             if(i == ui_state->menu_selected)
@@ -795,13 +897,66 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
                              color_white, true);
             }
 
-            gfx_print(pos, layout.menu_font, TEXT_ALIGN_CENTER, text_color,
+            gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color,
                       "%s", entry_buf);
+            if(value_buf[0] != '\0')
+                gfx_print(pos, layout.menu_font, TEXT_ALIGN_RIGHT, text_color,
+                          "%s", value_buf);
+
             pos.y += layout.menu_h;
         }
     }
 
     /* Signal meter, same as the main screen, shows the received signal. */
+    _ui_drawMainBottom();
+}
+
+void _ui_drawMenuAprsRx(ui_state_t* ui_state)
+{
+    gfx_clearScreen();
+    _ui_drawMainTop(ui_state);
+
+    const uint8_t count = aprsRxStoreCount();
+    struct aprsRxRecord record;
+
+    if((count == 0) ||
+       (aprsRxStoreGet(ui_state->menu_selected, &record) == false))
+    {
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                  color_white, "APRS RX");
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "No packets");
+        _ui_drawMainBottom();
+        return;
+    }
+
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              color_white, "%s", record.source);
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_RIGHT,
+              color_white, "%u/%u", ui_state->menu_selected + 1, count);
+
+    /* Show the information field in chunks that fit the screen width. */
+    const size_t infoLen = strlen(record.info);
+    const size_t chunk = 24;
+    char line[chunk + 1];
+    point_t pos = layout.line2_pos;
+    const int16_t list_bottom = CONFIG_SCREEN_HEIGHT - layout.bottom_h;
+
+    for(size_t offset = 0; (offset < infoLen) && (pos.y < list_bottom);
+        offset += chunk)
+    {
+        size_t len = infoLen - offset;
+        if(len > chunk)
+            len = chunk;
+
+        memcpy(line, &record.info[offset], len);
+        line[len] = '\0';
+
+        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color_white,
+                  "%s", line);
+        pos.y += 11;
+    }
+
     _ui_drawMainBottom();
 }
 #endif

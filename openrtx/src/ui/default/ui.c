@@ -54,6 +54,7 @@
 #include "ui/ui_default.h"
 #include "rtx/rtx.h"
 #include "protocols/APRS/aprs_beacon.h"
+#include "protocols/APRS/aprs_rx_store.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
 #include "interfaces/cps_io.h"
@@ -89,6 +90,7 @@ extern void _ui_drawSettingsGPS(ui_state_t* ui_state);
 #endif
 #ifdef CONFIG_APRS
 extern void _ui_drawMenuAprs(ui_state_t* ui_state);
+extern void _ui_drawMenuAprsRx(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsAccessibility(ui_state_t* ui_state);
 extern void _ui_drawMenuSettings(ui_state_t* ui_state);
@@ -138,6 +140,20 @@ const char *menu_items[] =
     "Info",
     "About"
 };
+
+#ifdef CONFIG_APRS
+const char *aprs_items[] =
+{
+    "Callsign",
+    "SSID",
+    "Comment",
+    "Beacon",
+    "Path",
+    "RX Decode",
+    "Last RX",
+    "Send"
+};
+#endif
 
 const char *settings_items[] =
 {
@@ -2015,17 +2031,38 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuBack(MENU_TOP);
                 break;
 #ifdef CONFIG_APRS
-            // APRS menu screen: callsign entry and beacon transmission
+            // APRS page: beacon settings, receiver and manual transmission
             case MENU_APRS:
                 if(ui_state.edit_mode)
                 {
+                    const bool editingCallsign =
+                        (ui_state.menu_selected == APRS_CALLSIGN);
+                    char *buf = editingCallsign ? ui_state.new_callsign
+                                               : ui_state.new_aprs_comment;
+                    const uint16_t bufSize = editingCallsign ?
+                        sizeof(ui_state.new_callsign) :
+                        sizeof(ui_state.new_aprs_comment);
+
                     if(msg.keys & KEY_ENTER)
                     {
-                        _ui_textInputConfirm(ui_state.new_callsign);
-                        strncpy(state.settings.callsign, ui_state.new_callsign, 9);
-                        state.settings.callsign[9] = '\0';
+                        _ui_textInputConfirm(buf);
+
+                        if(editingCallsign)
+                        {
+                            memset(state.settings.callsign, 0,
+                                   sizeof(state.settings.callsign));
+                            strncpy(state.settings.callsign, buf,
+                                    sizeof(state.settings.callsign) - 1);
+                            *sync_rtx = true;
+                        }
+                        else
+                        {
+                            strncpy(state.settings.aprsComment, buf,
+                                    APRS_MAX_COMMENT_LEN);
+                            state.settings.aprsComment[APRS_MAX_COMMENT_LEN] =
+                                '\0';
+                        }
                         ui_state.edit_mode = false;
-                        *sync_rtx = true;
                     }
                     else if(msg.keys & KEY_ESC)
                     {
@@ -2034,12 +2071,12 @@ void ui_updateFSM(bool *sync_rtx)
                     else if(msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
                             msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT)
                     {
-                        _ui_textInputDel(ui_state.new_callsign);
+                        _ui_textInputDel(buf);
                     }
                     else if(input_isCharPressed(msg))
                     {
-                        /* Six characters plus terminator, no SSID. */
-                        _ui_textInputKeypad(ui_state.new_callsign, 7, msg, true);
+                        _ui_textInputKeypad(buf, bufSize, msg,
+                                            editingCallsign);
                     }
                 }
                 else
@@ -2048,23 +2085,122 @@ void ui_updateFSM(bool *sync_rtx)
                         _ui_menuUp(APRS_ENTRIES);
                     else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
                         _ui_menuDown(APRS_ENTRIES);
+                    else if(msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT)
+                    {
+                        const int8_t delta = (msg.keys & KEY_RIGHT) ? 1 : -1;
+
+                        switch(ui_state.menu_selected)
+                        {
+                            case APRS_SSID:
+                            {
+                                int16_t value =
+                                    (int16_t) state.settings.aprsSsid + delta;
+                                if(value < 0) value = 15;
+                                if(value > 15) value = 0;
+                                state.settings.aprsSsid = (uint8_t) value;
+                                break;
+                            }
+                            case APRS_BEACON:
+                            {
+                                int16_t value =
+                                    (int16_t) state.settings.aprsBeaconInterval
+                                    + delta;
+                                if(value < 0)
+                                    value = APRS_BEACON_INTERVAL_COUNT - 1;
+                                if(value >= APRS_BEACON_INTERVAL_COUNT)
+                                    value = 0;
+                                state.settings.aprsBeaconInterval =
+                                    (uint8_t) value;
+                                break;
+                            }
+                            case APRS_PATH:
+                            {
+                                int16_t value =
+                                    (int16_t) state.settings.aprsPath + delta;
+                                if(value < 0)
+                                    value = APRS_PATH_COUNT - 1;
+                                if(value >= APRS_PATH_COUNT)
+                                    value = 0;
+                                state.settings.aprsPath = (uint8_t) value;
+                                break;
+                            }
+                            case APRS_RX:
+                                state.settings.aprsRxEnabled =
+                                    (state.settings.aprsRxEnabled == 0) ? 1 : 0;
+                                break;
+                            default:
+                                break;
+                        }
+                    }
                     else if(msg.keys & KEY_ENTER)
                     {
-                        if(ui_state.menu_selected == APRS_CALLSIGN)
+                        switch(ui_state.menu_selected)
                         {
-                            _ui_textInputReset(ui_state.new_callsign,
-                                               sizeof(ui_state.new_callsign));
-                            ui_state.edit_mode = true;
-                        }
-                        else
-                        {
-                            aprs_requestBeacon();
+                            case APRS_CALLSIGN:
+                                _ui_textInputReset(ui_state.new_callsign,
+                                                   sizeof(ui_state.new_callsign));
+                                ui_state.edit_mode = true;
+                                break;
+                            case APRS_COMMENT:
+                                _ui_textInputReset(ui_state.new_aprs_comment,
+                                                   sizeof(ui_state.new_aprs_comment));
+                                ui_state.edit_mode = true;
+                                break;
+                            case APRS_SSID:
+                                state.settings.aprsSsid =
+                                    (uint8_t) ((state.settings.aprsSsid + 1) % 16);
+                                break;
+                            case APRS_BEACON:
+                                state.settings.aprsBeaconInterval =
+                                    (uint8_t) ((state.settings.aprsBeaconInterval
+                                                + 1) %
+                                               APRS_BEACON_INTERVAL_COUNT);
+                                break;
+                            case APRS_PATH:
+                                state.settings.aprsPath =
+                                    (uint8_t) ((state.settings.aprsPath + 1) %
+                                               APRS_PATH_COUNT);
+                                break;
+                            case APRS_RX:
+                                state.settings.aprsRxEnabled =
+                                    (state.settings.aprsRxEnabled == 0) ? 1 : 0;
+                                break;
+                            case APRS_LAST:
+                                if(aprsRxStoreCount() > 0)
+                                {
+                                    ui_state.menu_selected = 0;
+                                    state.ui_screen = MENU_APRS_RX;
+                                }
+                                break;
+                            case APRS_SEND:
+                                aprs_requestBeacon();
+                                break;
+                            default:
+                                break;
                         }
                     }
                     else if(msg.keys & KEY_ESC)
                     {
                         _ui_menuBack(MENU_TOP);
                     }
+                }
+                break;
+            // Received APRS packet viewer
+            case MENU_APRS_RX:
+                if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                {
+                    if(ui_state.menu_selected > 0)
+                        ui_state.menu_selected -= 1;
+                }
+                else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                {
+                    if((ui_state.menu_selected + 1) < aprsRxStoreCount())
+                        ui_state.menu_selected += 1;
+                }
+                else if(msg.keys & KEY_ESC)
+                {
+                    state.ui_screen = MENU_APRS;
+                    ui_state.menu_selected = APRS_LAST;
                 }
                 break;
 #endif
@@ -2846,6 +2982,10 @@ bool ui_updateGUI()
         // APRS menu screen
         case MENU_APRS:
             _ui_drawMenuAprs(&ui_state);
+            break;
+        // Received APRS packet viewer
+        case MENU_APRS_RX:
+            _ui_drawMenuAprsRx(&ui_state);
             break;
 #endif
         // Settings menu screen

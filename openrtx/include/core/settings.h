@@ -8,6 +8,7 @@
 #define SETTINGS_H
 
 #include "hwconfig.h"
+#include "protocols/APRS/aprs_beacon.h"
 #include <stdbool.h>
 
 /**
@@ -97,6 +98,13 @@ struct settings
              m17_can_rx      : 1,  ///< Check M17 CAN on RX
              showBatteryIcon : 1,  ///< Battery display true: icon, false: percentage
              _reserved       : 19; ///< Reserved for future use, keep set to 0
+#ifdef CONFIG_APRS
+    uint8_t  aprsSsid;             ///< APRS source SSID, in range 0 - 15
+    uint8_t  aprsBeaconInterval;   ///< Index of the automatic beacon interval
+    uint8_t  aprsPath;             ///< Digipeater path, one of the AprsPath values
+    uint8_t  aprsRxEnabled;        ///< APRS receive decoder enabled
+    char     aprsComment[APRS_MAX_COMMENT_LEN + 1]; ///< Beacon comment or status text
+#endif
 }
 __attribute__((packed));
 
@@ -120,6 +128,13 @@ static const struct settings default_settings =
     false,                        // Do not check M17 CAN on RX
     false,                        // No battery icon
     0,                            // not used
+#ifdef CONFIG_APRS
+    CONFIG_APRS_SSID,             // APRS source SSID
+    0,                            // APRS beacon sent manually only
+    APRS_PATH_WIDE1_1,            // APRS digipeater path
+    1,                            // APRS receive decoder enabled
+    CONFIG_APRS_STATUS_TEXT,      // APRS beacon comment or status text
+#endif
 };
 
 /**
