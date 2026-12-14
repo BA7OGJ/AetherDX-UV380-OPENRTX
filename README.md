@@ -1,99 +1,170 @@
-# OpenRTX
-## Modular Open Source Radio Firmware
+# AetherDX
+## 基于 OpenRTX 的模块化开源电台固件
 
-OpenRTX is a free and open source firmware for digital amateur radio devices, top-down designed
-with modularity, flexibility and performance in mind.
+AetherDX 是基于 [OpenRTX](https://openrtx.org) 的开源数字/模拟业余无线电固件分支，
+当前主要面向 **TYT MD-UV380 / MD-UV390** 手持电台，在保留 OpenRTX 模块化设计的基础上，
+围绕 UV380 增加了 APRS、主题切换以及更适合中文用户的界面与设置改进。
 
-This firmware is *highly experimental* and currently under development, this means
-that it may not have all the expected functionalities. Anyway, contributions and testing will be warmly welcomed and accepted!
+> 本项目是 OpenRTX 的衍生作品，原始 OpenRTX 开发者与贡献者的署名和 GPL 许可证保持不变。
+> 上游文档请访问 [openrtx.org](https://openrtx.org)；受支持设备及其功能见
+> [Development Status](https://openrtx.org/#/dev_status?id=current-support) 页面。
 
-For hardware and software documentation visit [openrtx.org](https://openrtx.org). For currently supported devices and their features, see the [Development Status](https://openrtx.org/#/dev_status?id=current-support) page.
+## AetherDX 固件特色
 
-## Obtaining the firmware
+### APRS（自动位置报告系统）
 
-**Warning: Read the disclaimer section first!**
+- **APRS 发射**：使用 AFSK 1200 baud、AX.25 UI 帧发送位置报和状态报，
+  有 GPS 定位时自动发送位置，无定位时自动回退为状态文本。
+- **完整的 APRS 设置**：在菜单中选择 APRS 页面，可设置呼号、SSID、信标注释/状态文本、
+  自动信标周期（关闭/1/2/5/10/30 分钟）、digipeater 路径（Direct/WIDE1-1/WIDE1-1,WIDE2-1），
+  并可开关 APRS 接收解码、一键立即发送信标。
+- **APRS 接收解码**：内置 9600 Hz 采样的 AFSK1200 解调器、符号时钟恢复、
+  HDLC 标志/去比特填充、AX.25 FCS 校验以及 APRS 位置/状态报文解析，
+  可在无线电接收时解码周围电台的 APRS 报文并查看最近收到的报文。
+- **GPS 集成**：读取并显示 GPS 定位状态，位置信标直接使用实时经纬度。
 
-Pre-built binary images of the OpenRTX firmware for each one of the supported devices are available on [the releases page](https://github.com/OpenRTX/OpenRTX/releases): to flash them to your radio, you can use the OEM firmware upgrade tool or — alternatively and for TYT MD-3x0 and MD-UV3x0 radios only — you can also use the [radio_tool](https://github.com/v0l/radio_tool) program or tarxvf's web based flashing tool [dmr.tools](https://dmr.tools).
+### 界面与主题
 
-Between releases, pre-built binary images containing the latest firmware updates are available through nightly builds from the master branch.
-The nightly builds are available here:
-- on [Lilly DF5PMF's page](https://openrtx.schinken-radio.de/nightly/)
-- on the [OpenRTX nightly builds page](https://files.openrtx.org/nightly/)
+- **主题切换**：内置“经典”和“蓝粉白（Aether BWP）”两套配色主题，
+  在“设置 → 显示 → 主题”中切换，设置掉电保存。
+  蓝粉白主题使用浅蓝 `#5BCEFA`、粉红 `#F5A9B8` 与白色 `#FFFFFF`。
+- **AetherDX 启动与关于页面**：顶部显示 `AetherDX for UV380` 与呼号，
+  底部保留 OpenRTX 原作者名单。
+- **发射/APRS 页面**：显示频率、工作模式、GPS 定位状态、电量与信号强度等信息。
+- **快捷操作**：按住 FUNC 键旋转信道旋钮可快速调节静噪等级。
 
-Finally, the instructions on how to compile the OpenRTX firmware for hardware as well as emulation on Linux, are available on the [compilation instructions](https://openrtx.org/#/compiling) page on our website.
+### 其他改进
 
-Have a look at the the [dedicated page](https://openrtx.org/#/user_guide) for detailed instructions on flashing the firmware to your radio, look at the OpenRTX website or reach out to us on our channels!
+- 精简了 UV380 固件中暂不使用的 M17 相关代码，为 APRS 和界面功能腾出空间。
+- 修复并完善 APRS 菜单、呼号输入与设置持久化逻辑。
 
-## M17 support
+## 项目简介
 
-From the release version 0.3.3 onwards the OpenRTX firmware provides experimental support for the M17 digital voice mode.
+OpenRTX 是一个自由、开源的数字业余无线电设备固件项目，采用自顶向下的模块化设计，
+注重灵活性、可维护性与性能。固件目前仍处于积极开发阶段，可能还没有覆盖所有预期功能，
+我们非常欢迎贡献代码、反馈问题与参与测试！
 
-For information on the radios that currently support M17, see the [Development Status](https://openrtx.org/#/dev_status?id=modes) page on our website.
+本固件按 GPL-3.0-or-later 发布。详细的硬件与软件文档请访问
+[openrtx.org](https://openrtx.org)。
 
-To make the digital mode work, some modding is required: Refer to the [dedicated page](https://openrtx.org/#/M17/m17?id=hardware-modifications) on our website for the details on that.
+## 获取固件
 
-## Disclaimer
+**警告：请先阅读下方的“免责声明”部分！**
 
-This project was created for research and amateur radio use only, we are not
-responsible for improper use of this code which might lead to unauthorized
-transmission, reception or any patent infringments.
+OpenRTX 各受支持设备的预编译固件镜像可在
+[上游发布页面](https://github.com/OpenRTX/OpenRTX/releases) 获取；刷写时可以使用原厂固件升级工具，
+或者（仅限 TYT MD-3x0 与 MD-UV3x0 系列）使用 [radio_tool](https://github.com/v0l/radio_tool)
+或 [dmr.tools](https://dmr.tools) 等网页刷写工具。
 
-The OpenRTX firmware is released WITHOUT ANY WARRANTY: Anyone flashing a binary
-image obtained from the sources made available through this repository does so at
-their own risk. We always test all the code on our devices before publishing it
-on the repository, however we cannot guarantee the absolute absence of bugs nor of
-potential side effects.
+AetherDX 的固件源码与构建产物请以本仓库为准：
+[BA7OGJ/AetherDX-UV380-OPENRTX](https://github.com/BA7OGJ/AetherDX-UV380-OPENRTX)。
 
-## Contact
+在正式版本之间，OpenRTX 上游也会通过 master 分支的每日构建提供包含最新更新的预编译镜像：
+- [Lilly DF5PMF 的页面](https://openrtx.schinken-radio.de/nightly/)
+- [OpenRTX 每日构建页面](https://files.openrtx.org/nightly/)
 
-To reach out, visit our [M17 Reflector](https://m17.openrtx.org) or join our Matrix room for general discussion [#openrtx_general:matrix.org
-](https://matrix.to/#/#openrtx_general:matrix.org) or the Matrix space [#openrtx:matrix.org](https://matrix.to/#/#openrtx:matrix.org) which contains many additional rooms or our [Discord Server](https://discord.gg/TbR2FVtMya).
+关于如何为硬件编译 OpenRTX 固件以及在 Linux 上运行模拟器，请参阅上游网站的
+[编译说明](https://openrtx.org/#/compiling) 页面。
 
-## Donate
+## 编译
 
-To support the development of OpenRTX you can donate using [Liberapay](https://liberapay.com/OpenRTX/donate). \
-If you want to donate hardware to facilitate porting and development of OpenRTX, please [contact us](https://github.com/OpenRTX/OpenRTX#contact).
+固件使用 Meson 构建，Linux 模拟器与 ARM 交叉编译均支持：
 
-## License
+```bash
+# Linux 模拟器与单元测试
+meson setup build_linux
+meson compile -C build_linux openrtx_linux
+meson test -C build_linux
 
-This software is released under the GNU GPL v3.
+# UV380 交叉编译（需要 arm-miosix-eabi 工具链）
+export PATH=/opt/arm-miosix-eabi/bin:$PATH
+meson setup build_cm4 --cross-file cross_cm4.txt
+meson compile -C build_cm4 openrtx_mduv3x0
+```
 
-minmea is released under the DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE v2.
+生成的固件镜像位于 `build_cm4/` 目录下。
 
-[QRCode](https://github.com/ricmoo/QRCode) is released under the MIT License.
+## 烧录与使用
 
-Code for STM32F405 USB driver is released under the MCD-ST Liberty SW License Agreement V2.
+关于将固件刷入电台的详细步骤，请参阅上游的
+[用户指南](https://openrtx.org/#/user_guide)，或查看 OpenRTX 网站与社区渠道。
+刷写前请确认已备份电台原有数据；不同硬件版本与引导程序可能需要不同的刷写方式。
 
-uf2conf.py and related files are released by Microsoft Corporation under MIT license.
+## M17 支持
 
-## Credits
+自 OpenRTX 0.3.3 版本起，上游固件提供了实验性的 M17 数字语音模式支持。
+目前支持 M17 的电台列表见
+[Development Status](https://openrtx.org/#/dev_status?id=modes) 页面，
+使用 M17 所需的硬件改造说明见
+[专门页面](https://openrtx.org/#/M17/m17?id=hardware-modifications)。
 
-OpenRTX is being made by:
+> 注意：当前 AetherDX 的 MD-UV380 固件为 APRS 等功能腾出空间，
+> 默认未启用 M17 数字模式。上游 OpenRTX 仍完整保留 M17 支持。
+
+## 免责声明
+
+本项目仅用于科研与业余无线电用途。对于因不当使用本代码而导致的未经授权的发射、
+接收或任何专利侵权，我们不承担责任。
+
+OpenRTX 与 AetherDX 固件均按“现状”提供，不附带任何明示或暗示的担保。
+任何使用本仓库源码编译或从其他来源获得的二进制镜像进行刷机的行为，均由使用者自行承担风险。
+我们会在发布前对设备代码进行测试，但无法保证完全不存在缺陷或潜在副作用。
+
+## 联系方式
+
+- 上游 OpenRTX 社区：访问 [M17 Reflector](https://m17.openrtx.org)，
+  加入 Matrix 讨论室 [#openrtx_general:matrix.org](https://matrix.to/#/#openrtx_general:matrix.org)
+  或 Matrix 空间 [#openrtx:matrix.org](https://matrix.to/#/#openrtx:matrix.org)，
+  以及 [Discord 服务器](https://discord.gg/TbR2FVtMya)。
+- AetherDX 项目问题与建议：请通过本仓库的 Issue 页面反馈。
+
+## 捐赠
+
+如需支持 OpenRTX 上游开发，可通过 [Liberapay](https://liberapay.com/OpenRTX/donate) 捐赠。
+如果希望捐赠硬件以支持移植与开发，请查阅上游仓库的
+[联系方式](https://github.com/OpenRTX/OpenRTX#contact)。
+
+## 许可证
+
+本软件以 GNU GPL v3（GPL-3.0-or-later）发布。
+
+- minmea 以 WTFPL v2 发布。
+- [QRCode](https://github.com/ricmoo/QRCode) 以 MIT 许可证发布。
+- STM32F405 USB 驱动代码以 MCD-ST Liberty SW License Agreement V2 发布。
+- uf2conf.py 及相关文件由 Microsoft Corporation 以 MIT 许可证发布。
+
+## 致谢
+
+OpenRTX 由以下开发者共同维护：
 
 - Niccolò Izzo IU2KIN <n@izzo.sh>
 - Silvano Seva IU2KWO <silseva@fastwebnet.it>
 - Federico Amedeo Izzo IU2NUO <federico@izzo.pro>
 - Frederik Saraci IU2NRO <frederik.saraci@gmail.com>
 
-Our wholehearted thanks go to the following contributors from the community:
+感谢以下社区贡献者的付出：
 
-- Joseph Stephen VK7JS, who implemented voice prompts
+- Joseph Stephen VK7JS，实现了语音提示功能
 
-All this is possible by the huge reverse engineering effort of Travis Goodspeed and all the contributors of the [md380tools](https://github.com/travisgoodspeed/md380tools).
+本项目的实现离不开 Travis Goodspeed 以及
+[md380tools](https://github.com/travisgoodspeed/md380tools) 贡献者所完成的大量逆向工程工作。
 
-A huge thanks goes to Roger Clark, and his [OpenGD77](https://github.com/rogerclarkmelbourne/OpenGD77) (repo no longer available) which not only inspired this project, but as a precursor, provided a working code example for the GD77 radio family.
+特别感谢 Roger Clark 和他发起的 [OpenGD77](https://github.com/open-ham/OpenGD77) 项目：
+它不仅启发了 OpenRTX，也作为先驱为 GD77 系列电台提供了可运行的开源代码范例。
 
-A warm thank you goes to Wojciech Kaczmarski SP5WWP and the [M17](https://m17project.org) community for bringing their libre protocol into our obscure undocumented hardware.
+感谢 Wojciech Kaczmarski SP5WWP 与 [M17](https://m17project.org) 社区，
+将自由协议带到了这些缺乏文档的硬件平台上。
 
-Also, a thank you for donating hardware to this project goes to:
-* M17 Project
-* laurivosandi
-* smeegle5000
+同时感谢以下捐赠硬件的个人与组织：
+- M17 Project
+- laurivosandi
+- smeegle5000
 
-And thanks to everyone who donated via [LiberaPay](https://liberapay.com/OpenRTX/donate).
+以及所有通过 [LiberaPay](https://liberapay.com/OpenRTX/donate) 捐赠的支持者。
 
-## Translation
+## 翻译
 
-Contribute to the crowdsourced effort to make OpenRTX more accessible by helping [translate it](https://hosted.weblate.org/projects/openrtx/). Weblate proudly supports libre projects like OpenRTX with their tools to help this.
+欢迎通过 [Weblate](https://hosted.weblate.org/projects/openrtx/) 参与 OpenRTX 的社区翻译，
+让 OpenRTX 更容易被更多人使用。Weblate 一直支持 OpenRTX 这样的自由开源项目。
 
 [![Translation status](https://hosted.weblate.org/widget/openrtx/287x66-grey.png)](https://hosted.weblate.org/engage/openrtx/)
