@@ -9,16 +9,13 @@
 namespace aprs
 {
 
-namespace
-{
-
 /**
  * One period of a sine wave, 256 samples, unsigned 8 bit.
  *
  * The same table used by the CTCSS generator, so that the tone being sent
  * through the FM modulator has the same amplitude scaling.
  */
-const uint8_t sineTable[256] =
+static const uint8_t sineTable[256] =
 {
     128,131,134,137,140,143,146,149,152,155,158,162,165,167,170,173,176,179,182,
     185,188,190,193,196,198,201,203,206,208,211,213,215,218,220,222,224,226,228,
@@ -33,8 +30,6 @@ const uint8_t sineTable[256] =
     25,27,29,31,33,35,37,40,42,44,47,49,52,54,57,59,62,65,67,70,73,76,79,82,85,
     88,90,93,97,100,103,106,109,112,115,118,121,124
 };
-
-} // namespace
 
 Afsk1200::Afsk1200(const uint32_t sampleRate) :
     sampleRate(sampleRate),

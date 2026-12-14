@@ -10,12 +10,9 @@
 namespace aprs
 {
 
-namespace
-{
-
-constexpr uint8_t HDLC_FLAG = 0x7E;   ///< HDLC flag sequence.
-constexpr uint8_t CTRL_UI   = 0x03;   ///< Control field, unnumbered information.
-constexpr uint8_t PID_NONE  = 0xF0;   ///< Protocol identifier, no layer 3.
+static constexpr uint8_t HDLC_FLAG = 0x7E;   ///< HDLC flag sequence.
+static constexpr uint8_t CTRL_UI   = 0x03;   ///< Control field, unnumbered information.
+static constexpr uint8_t PID_NONE  = 0xF0;   ///< Protocol identifier, no layer 3.
 
 /**
  * Bit-packed writer, most significant bit first.
@@ -60,7 +57,7 @@ private:
  * @param byte: byte to process.
  * @return the updated value.
  */
-uint16_t crcUpdate(uint16_t crc, const uint8_t byte)
+static uint16_t crcUpdate(uint16_t crc, const uint8_t byte)
 {
     crc ^= byte;
 
@@ -80,7 +77,7 @@ uint16_t crcUpdate(uint16_t crc, const uint8_t byte)
  *
  * @param writer: destination bit writer.
  */
-void emitFlag(BitWriter &writer)
+static void emitFlag(BitWriter &writer)
 {
     for (uint8_t b = 0; b < 8; b++)
         writer.put((HDLC_FLAG >> b) & 0x01);
@@ -93,7 +90,7 @@ void emitFlag(BitWriter &writer)
  * @param ones: running count of consecutive one bits, updated in place.
  * @param byte: byte to write.
  */
-void emitByte(BitWriter &writer, uint8_t &ones, const uint8_t byte)
+static void emitByte(BitWriter &writer, uint8_t &ones, const uint8_t byte)
 {
     for (uint8_t b = 0; b < 8; b++)
     {
@@ -114,8 +111,6 @@ void emitByte(BitWriter &writer, uint8_t &ones, const uint8_t byte)
         }
     }
 }
-
-} // namespace
 
 uint16_t ax25Fcs(const uint8_t *data, const size_t len)
 {

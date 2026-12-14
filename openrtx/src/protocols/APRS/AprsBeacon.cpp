@@ -12,20 +12,17 @@
 namespace aprs
 {
 
-namespace
-{
-
 /** Pending beacon request, set by the user interface, read by the rtx thread. */
-volatile bool beaconRequest = false;
+static volatile bool beaconRequest = false;
 
 /** Maximum length of the status text. */
-constexpr size_t MAX_STATUS_TEXT = 60;
+static constexpr size_t MAX_STATUS_TEXT = 60;
 
 /** Largest absolute latitude, in millionths of a degree. */
-constexpr int32_t MAX_LATITUDE = 90000000;
+static constexpr int32_t MAX_LATITUDE = 90000000;
 
 /** Largest absolute longitude, in millionths of a degree. */
-constexpr int32_t MAX_LONGITUDE = 180000000;
+static constexpr int32_t MAX_LONGITUDE = 180000000;
 
 /**
  * Format a coordinate given in millionths of a degree as an APRS latitude
@@ -37,7 +34,7 @@ constexpr int32_t MAX_LONGITUDE = 180000000;
  * @param degDigits: 2 for latitude, 3 for longitude.
  * @return number of characters written, zero on error.
  */
-size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
+static size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
                    const unsigned degDigits)
 {
     const uint32_t absCoord = (coord < 0)
@@ -64,8 +61,6 @@ size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
 
     return static_cast< size_t >(ret);
 }
-
-} // namespace
 
 bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
                        const uint8_t ssid, const char *text)
