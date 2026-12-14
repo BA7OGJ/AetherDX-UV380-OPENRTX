@@ -523,7 +523,7 @@ void _ui_fsmMessagesCompose(ui_state_t *ui_state, kbd_msg_t msg)
 void _ui_drawMessagesList(ui_state_t *ui_state)
 {
     gfx_clearScreen();
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_title,
               currentLanguage->messages);
 
     size_t count = messages_count();
@@ -560,8 +560,8 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
 
     /* ---- Inverted header bar: "SENDER > RECIPIENT" ---- */
     point_t hdr_rect = { 0, 0 };
-    gfx_drawRect(hdr_rect, CONFIG_SCREEN_WIDTH, layout.top_h, color_white,
-                 true);
+    gfx_drawRect(hdr_rect, CONFIG_SCREEN_WIDTH, layout.top_h,
+                 color_selected, true);
 
     const char *sender = msg->sender;
     const char *recipient = (msg->recipient[0] != '\0') ?
@@ -569,8 +569,8 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
                                 currentLanguage->broadcast;
     char title[32] = { 0 };
     sniprintf(title, sizeof(title), "%.9s > %.9s", sender, recipient);
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_black,
-              "%s", title);
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_selected_text, "%s", title);
 
     /* ---- Scrollable body ---- */
     int16_t clip_top = (int16_t)layout.top_h;
@@ -602,21 +602,21 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
 
     /* ---- Inverted bottom bar: "Reply" left, "N/M" centre ---- */
     point_t bot_rect = { 0, (int16_t)(CONFIG_SCREEN_HEIGHT - layout.bottom_h) };
-    gfx_drawRect(bot_rect, CONFIG_SCREEN_WIDTH, layout.bottom_h, color_white,
-                 true);
+    gfx_drawRect(bot_rect, CONFIG_SCREEN_WIDTH, layout.bottom_h,
+                 color_selected, true);
 
     point_t bot_pos = { layout.bottom_pos.x,
                         CONFIG_SCREEN_HEIGHT - layout.bottom_h / 2 };
     if ((msg->mode == last_state.channel.mode) && (msg->direction == MSG_DIR_RX)
         && messages_canCompose(msg->mode))
-        gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_LEFT, color_black,
-                  currentLanguage->reply);
+        gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_LEFT,
+                  color_selected_text, currentLanguage->reply);
 
     char counter[12] = { 0 };
     sniprintf(counter, sizeof(counter), "%u/%u", (unsigned)(idx + 1),
               (unsigned)messages_count());
-    gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_CENTER, color_black,
-              counter);
+    gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_CENTER,
+              color_selected_text, counter);
 }
 
 void _ui_drawMessagesCompose(ui_state_t *ui_state)
@@ -627,7 +627,7 @@ void _ui_drawMessagesCompose(ui_state_t *ui_state)
     const char *title = ui_state->compose_is_reply ?
                             currentLanguage->reply :
                             currentLanguage->newMessage;
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_white,
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER, color_title,
               title);
 
     /* ---- To row ---- */
@@ -637,11 +637,11 @@ void _ui_drawMessagesCompose(ui_state_t *ui_state)
 
     if (to_selected) {
         point_t rect_pos = { 0, (int16_t)(to_rpos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     color_selected, true);
     }
 
-    color_t to_col = to_selected ? color_black : color_white;
+    color_t to_col = to_selected ? color_selected_text : color_white;
     {
         const char *rcpt = composeRecipient(ui_state,
                                             currentLanguage->broadcast);
@@ -667,10 +667,10 @@ void _ui_drawMessagesCompose(ui_state_t *ui_state)
                      && ui_state->compose_body_editing;
 
     if (body_editing)
-        gfx_drawRect(body_orig, body_w, body_h, color_white, true);
-    gfx_drawRect(body_orig, body_w, body_h, color_white, false);
+        gfx_drawRect(body_orig, body_w, body_h, color_selected, true);
+    gfx_drawRect(body_orig, body_w, body_h, color_selected, false);
 
-    color_t body_col = body_editing ? color_black : color_white;
+    color_t body_col = body_editing ? color_selected_text : color_white;
     uint8_t font_h = gfx_getFontHeight(layout.message_font);
     uint16_t max_x = (uint16_t)(layout.horizontal_pad + body_w - BOX_PAD);
     int16_t clip_top = (int16_t)(body_top + 1);
@@ -701,10 +701,10 @@ void _ui_drawMessagesCompose(ui_state_t *ui_state)
     bool send_selected = ui_state->compose_focus == COMPOSE_SEND;
     if (send_selected) {
         point_t rect_pos = { 0, (int16_t)(send_rpos.y - layout.menu_h + 3) };
-        gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h, color_white,
-                     true);
+        gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                     color_selected, true);
     }
-    color_t send_col = send_selected ? color_black : color_white;
+    color_t send_col = send_selected ? color_selected_text : color_white;
     gfx_print(send_rpos, layout.menu_font, TEXT_ALIGN_CENTER, send_col,
               currentLanguage->send);
 

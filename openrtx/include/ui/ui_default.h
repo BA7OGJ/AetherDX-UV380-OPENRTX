@@ -140,7 +140,8 @@ enum displayItems
     D_CONTRAST,
 #endif
     D_TIMER,
-    D_BATTERY
+    D_BATTERY,
+    D_THEME,
 };
 
 #ifdef CONFIG_GPS
@@ -321,9 +322,19 @@ extern const uint8_t settings_accessibility_num;
 extern const uint8_t backup_restore_num;
 extern const uint8_t info_num;
 extern const uint8_t author_num;
-extern const color_t color_black;
-extern const color_t color_grey;
-extern const color_t color_white;
-extern const color_t yellow_fab413;
+extern color_t color_black;
+extern color_t color_grey;
+extern color_t color_white;
+extern color_t yellow_fab413;
+extern color_t color_title;
+extern color_t color_selected;
+extern color_t color_selected_text;
+
+/**
+ * Apply a UI color theme.
+ *
+ * @param theme: theme identifier, from enum theme.
+ */
+void ui_applyTheme(uint8_t theme);
 
 #endif /* UI_DEFAULT_H */

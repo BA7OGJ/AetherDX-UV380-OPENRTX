@@ -48,6 +48,16 @@ typedef enum
 }
 display_timer_t;
 
+/**
+ * UI color theme.
+ */
+enum theme
+{
+    THEME_CLASSIC = 0,      ///< Classic OpenRTX color palette.
+    THEME_AETHER_BWP = 1,   ///< AetherDX blue, pink and white palette.
+    THEME_NUM               ///< Number of available themes.
+};
+
 struct oldSettings
 {
     uint8_t brightness;           // Display brightness
@@ -105,6 +115,7 @@ struct settings
     uint8_t  aprsRxEnabled;        ///< APRS receive decoder enabled
     char     aprsComment[APRS_MAX_COMMENT_LEN + 1]; ///< Beacon comment or status text
 #endif
+    uint8_t  theme;                ///< UI color theme
 }
 __attribute__((packed));
 
@@ -135,6 +146,7 @@ static const struct settings default_settings =
     1,                            // APRS receive decoder enabled
     CONFIG_APRS_STATUS_TEXT,      // APRS beacon comment or status text
 #endif
+    THEME_CLASSIC,                // Classic theme
 };
 
 /**

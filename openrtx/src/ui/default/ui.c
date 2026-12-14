@@ -182,7 +182,8 @@ const char *display_items[] =
     "Contrast",
 #endif
     "Timer",
-    "Battery Icon"
+    "Battery Icon",
+    "Theme",
 };
 
 #ifdef CONFIG_GPS
@@ -307,10 +308,48 @@ const uint8_t backup_restore_num = sizeof(backup_restore_items)/sizeof(backup_re
 const uint8_t info_num = sizeof(info_items)/sizeof(info_items[0]);
 const uint8_t author_num = sizeof(authors)/sizeof(authors[0]);
 
-const color_t color_black = {0, 0, 0, 255};
-const color_t color_grey = {60, 60, 60, 255};
-const color_t color_white = {255, 255, 255, 255};
-const color_t yellow_fab413 = {250, 180, 19, 255};
+struct theme_palette
+{
+    color_t black;
+    color_t grey;
+    color_t white;
+    color_t accent;
+    color_t title;
+    color_t selected;
+    color_t selected_text;
+};
+
+static const struct theme_palette themes[THEME_NUM] =
+{
+    [THEME_CLASSIC] =
+    {
+        .black         = {0, 0, 0, 255},
+        .grey          = {60, 60, 60, 255},
+        .white         = {255, 255, 255, 255},
+        .accent        = {250, 180, 19, 255},
+        .title         = {255, 255, 255, 255},
+        .selected      = {255, 255, 255, 255},
+        .selected_text = {0, 0, 0, 255},
+    },
+    [THEME_AETHER_BWP] =
+    {
+        .black         = {0, 0, 0, 255},
+        .grey          = {91, 206, 250, 255},
+        .white         = {255, 255, 255, 255},
+        .accent        = {245, 169, 184, 255},
+        .title         = {245, 169, 184, 255},
+        .selected      = {91, 206, 250, 255},
+        .selected_text = {0, 0, 0, 255},
+    },
+};
+
+color_t color_black = {0, 0, 0, 255};
+color_t color_grey = {60, 60, 60, 255};
+color_t color_white = {255, 255, 255, 255};
+color_t yellow_fab413 = {250, 180, 19, 255};
+color_t color_title = {255, 255, 255, 255};
+color_t color_selected = {255, 255, 255, 255};
+color_t color_selected_text = {0, 0, 0, 255};
 
 layout_t layout;
 state_t last_state;
@@ -322,6 +361,24 @@ static bool redraw_needed = true;
 
 static bool standby = false;
 static long long last_event_tick = 0;
+
+void ui_applyTheme(uint8_t theme)
+{
+    const struct theme_palette *palette = &themes[THEME_CLASSIC];
+
+    if (theme < THEME_NUM)
+        palette = &themes[theme];
+
+    color_black = palette->black;
+    color_grey = palette->grey;
+    color_white = palette->white;
+    yellow_fab413 = palette->accent;
+    color_title = palette->title;
+    color_selected = palette->selected;
+    color_selected_text = palette->selected_text;
+
+    redraw_needed = true;
+}
 
 // UI event queue
 static uint8_t evQueue_rdPos;
@@ -811,6 +868,19 @@ static void _ui_changeTimer(int variation)
     }
 
     state.settings.display_timer += variation;
+}
+
+static void _ui_changeTheme(int variation)
+{
+    int16_t theme = (int16_t)state.settings.theme + variation;
+
+    if (theme < 0)
+        theme = THEME_NUM - 1;
+    else if (theme >= THEME_NUM)
+        theme = 0;
+
+    state.settings.theme = (uint8_t)theme;
+    ui_applyTheme(state.settings.theme);
 }
 
 static void _ui_changeMacroLatch(bool newVal)
@@ -1359,6 +1429,7 @@ void ui_init()
     redraw_needed = true;
     _ui_calculateLayout(&layout);
     layout_ready = true;
+    ui_applyTheme(state.settings.theme);
     // Initialize struct ui_state to all zeroes
     // This syntax is called compound literal
     // https://stackoverflow.com/questions/6891720/initialize-reset-struct-to-zero-null
@@ -2394,6 +2465,9 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_BATTERY:
                             state.settings.showBatteryIcon = !state.settings.showBatteryIcon;
                             break;
+                        case D_THEME:
+                            _ui_changeTheme(-1);
+                            break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
                     }
@@ -2420,6 +2494,9 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_TIMER:
                             _ui_changeTimer(+1);
                             vp_announceDisplayTimer();
+                            break;
+                        case D_THEME:
+                            _ui_changeTheme(+1);
                             break;
                         default:
                             state.ui_screen = SETTINGS_DISPLAY;
@@ -2854,6 +2931,7 @@ void ui_updateFSM(bool *sync_rtx)
                     {
                         ui_state.edit_mode = false;
                         state_resetSettingsAndVfo();
+                        ui_applyTheme(state.settings.theme);
                         _ui_menuBack(MENU_SETTINGS);
                     }
                     else if(msg.keys & KEY_ESC)
