@@ -95,6 +95,23 @@ meson compile -C build_cm4 openrtx_mduv3x0
 [用户指南](https://openrtx.org/#/user_guide)，或查看 OpenRTX 网站与社区渠道。
 刷写前请确认已备份电台原有数据；不同硬件版本与引导程序可能需要不同的刷写方式。
 
+### 一键烧录（Debian / Linux）
+
+在已安装 `radio_tool` 的 Debian/Linux 主机上，可以让电台进入 DFU 模式后执行：
+
+```bash
+./scripts/flash_uv380.sh                 # 烧写 build_cm4/openrtx_mduv3x0_wrap
+./scripts/flash_uv380.sh --build         # 先重新编译，再烧写
+./scripts/flash_uv380.sh -f <镜像文件>   # 烧写指定的 UV3X0 镜像
+./scripts/flash_uv380.sh --dry-run       # 只检查镜像和 DFU 设备，不写入
+```
+
+脚本会校验 UV3X0 魔数、查找 `0483:df11` DFU 设备，并在需要时通过 `sudo`
+重新执行以获取 USB 访问权限。远端 Debian 主机需要能直接看到电台的 USB
+设备（例如通过 USB over IP / 虚拟机 USB 直通），并且已安装 `lsusb`
+（`sudo apt install usbutils`）与
+[radio_tool](https://github.com/v0l/radio_tool)。
+
 ## M17 支持
 
 自 OpenRTX 0.3.3 版本起，上游固件提供了实验性的 M17 数字语音模式支持。
