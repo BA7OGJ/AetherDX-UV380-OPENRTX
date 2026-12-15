@@ -1,7 +1,44 @@
 /*
  * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
- * 
+ * SPDX-FileCopyrightText: Copyright (C) 2019 Kai Ludwig, DG4KLU
+ * SPDX-FileCopyrightText: Copyright (C) 2020-2025 Roger Clark, VK3KYY / G4KYF
+ * SPDX-FileCopyrightText: Copyright (C) 2020-2025 Daniel Caujolle-Bert, F1RMB
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The DMR setup sequences are adapted from the OpenGD77 MD-UV380 firmware,
+ * application/source/hardware/HR-C6000.c: HRC6000Init(), HRC6000SetDMR() and
+ * HRC6000InitDigitalDmrRx(). The original OpenGD77 notice is preserved below;
+ * reuse here is with permission of the OpenGD77 maintainer.
+ */
+
+/*
+ * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Copyright (C) 2020-2025 Roger Clark, VK3KYY / G4KYF
+ *                         Daniel Caujolle-Bert, F1RMB
+ *
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
+ *    in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived
+ *    from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
+ *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+ * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+ * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ * ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+ * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
  */
 
 #include "peripherals/gpio.h"
@@ -95,6 +132,7 @@ void HR_Cx000< M >::init()
     writeReg(M::CONFIG, 0x25, 0x0E);    // Undocumented register
     writeReg(M::CONFIG, 0x26, 0xFD);    // Undocumented register
     writeReg(M::CONFIG, 0x64, 0x00);    // Undocumented register
+    writeReg(M::CONFIG, 0x1F, 0x10);    // DMR color code 1, encryption disabled
 }
 
 template< class M >
@@ -125,26 +163,43 @@ void HR_Cx000< M >::setModOffset(const uint16_t offset)
 template< class M >
 void HR_Cx000< M >::dmrMode()
 {
-    writeReg(M::CONFIG, 0x10, 0x4F);    // DMR mode, Tier I, TimeSlot, 2nd layer mode, relay, aligned (?)
-    writeReg(M::CONFIG, 0x81, 0x19);    // Interrupt mask
-    writeReg(M::CONFIG, 0x01, 0xF0);    // Swap TX IQ, swap RX IQ, two point mode for TX, IF mode for RX
-    writeReg(M::CONFIG, 0xE4, 0x27);    // Lineout gain, first and second stage mic gain
+    /*
+     * Values adapted from OpenGD77 HRC6000SetDMR() and
+     * HRC6000InitDigitalDmrRx(). The digital modulation gains (registers
+     * 0x45/0x46) and the color code (0x1F) are set by the radio and the DMR
+     * engine respectively, so that calibration data and the channel color
+     * code are not overwritten here.
+     */
+    writeReg(M::CONFIG, 0x01, 0xF0);    // Two point mod TX, RX mode IF
+    // DMR, Tier2, timeslot, layer 2, repeater, aligned, slot 1.
+    writeReg(M::CONFIG, 0x10, 0x6E);
+    // Codec under MCU control, LineOut2, Mic_p, I2S slave.
+    writeReg(M::CONFIG, 0xE0, 0xC9);
+    // Lineout gain, first and second stage mic gain.
+    writeReg(M::CONFIG, 0xE4, 0x27);
     writeReg(M::CONFIG, 0xE5, 0x1A);    // Undocumented register
     writeReg(M::CONFIG, 0x25, 0x0E);    // Undocumented register
-    writeReg(M::CONFIG, 0x26, 0xFD);    // Undocumented register
+    writeReg(M::CONFIG, 0x26, 0xFD);    // Undocumented register, IF ADC control
     writeReg(M::AUX,    0x54, 0x78);
-    writeReg(M::CONFIG, 0x1F, 0x10);    // Color code, encryption disabled
     writeReg(M::AUX,    0x24, 0x00);
     writeReg(M::AUX,    0x25, 0x00);
     writeReg(M::AUX,    0x26, 0x00);
     writeReg(M::AUX,    0x27, 0x00);
-    writeReg(M::CONFIG, 0x41, 0x40);    // Start RX for upcoming time slot interrupt
     writeReg(M::CONFIG, 0x56, 0x00);    // Undocumented register
-    writeReg(M::CONFIG, 0x41, 0x40);    // Start RX for upcoming time slot interrupt
     writeReg(M::CONFIG, 0x5C, 0x09);    // Undocumented register
-    writeReg(M::CONFIG, 0x5F, 0xC0);    // Detect BS and MS frame sequences in 2 layer mode
+    writeReg(M::CONFIG, 0x5F, 0xF0);    // Detect MS, BS, TDMA1 and TDMA2 sync
     sendSequence(initSeq7, sizeof(initSeq7));
     writeReg(M::CONFIG, 0x11, 0x80);    // Local channel mode
+    writeReg(M::CONFIG, 0x83, 0xFF);    // Clear all interrupt flags
+    writeReg(M::CONFIG, 0x81, 0x19);    // Interrupt masks
+    writeReg(M::CONFIG, 0x85, 0x00);    // Disable send-start sub-interrupts
+    writeReg(M::CONFIG, 0x87, 0x00);    // Disable send-end sub-interrupts
+    // Enable DMR Tx/Rx, passive timing, normal mode.
+    writeReg(M::CONFIG, 0x40, 0xC3);
+    writeReg(M::CONFIG, 0x41, 0x20);    // Set sync fail bit
+    writeReg(M::CONFIG, 0x41, 0x00);    // Reset
+    writeReg(M::CONFIG, 0x41, 0x20);    // Set sync fail bit
+    writeReg(M::CONFIG, 0x41, 0x50);    // Receive during next timeslot
 }
 
 template< class M >

@@ -15,6 +15,7 @@
 #include "core/gps.h"
 
 static pthread_mutex_t c6000_mutex;
+static pthread_mutex_t c6000_vspi_mutex;
 static pthread_mutex_t adcMutex;
 
 /**
@@ -73,6 +74,8 @@ static void gpsDisable(void *priv)
 }
 
 SPI_CUSTOM_DEVICE_DEFINE(c6000_spi, spiC6000_func, NULL, &c6000_mutex)
+/* V_SPI data interface for DMR AMBE, mapped to SPI2 as in OpenGD77 MD-UV380 */
+SPI_STM32_DEVICE_DEFINE(c6000_vspi, SPI2, &c6000_vspi_mutex)
 SPI_STM32_DEVICE_DEFINE(nvm_spi, SPI1, NULL)
 ADC_STM32_DEVICE_DEFINE(adc1, ADC1, &adcMutex, ADC_COUNTS_TO_UV(3300000, 12))
 

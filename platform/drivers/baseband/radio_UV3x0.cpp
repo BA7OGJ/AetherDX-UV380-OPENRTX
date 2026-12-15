@@ -29,7 +29,12 @@ static uint8_t txModBias  = 0;                   // VCXO bias for TX
 
 static enum opstatus radioStatus;                // Current operating status
 
+#if defined(PLATFORM_MDUV3x0)
+HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS },
+               &c6000_vspi, { V_SPI_CS });      // HR_C6000 driver
+#else
 HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS }); // HR_C6000 driver
+#endif
 static AT1846S& at1846s = AT1846S::instance();   // AT1846S driver
 
 void radio_init(const rtxStatus_t *rtxState)

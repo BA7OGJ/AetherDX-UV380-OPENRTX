@@ -1,8 +1,33 @@
 /*
  * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
- * 
+ * SPDX-FileCopyrightText: Copyright (c) 2020 STMicroelectronics
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The HR_C6000 V_SPI pin mapping follows Core/Inc/main.h from the OpenGD77
+ * MD-UV380 firmware, Copyright (c) 2020 STMicroelectronics, licensed under
+ * BSD-3-Clause. The generated pin definitions are reproduced here for the
+ * AetherDX MD-UV3x0 target.
  */
+
+/**
+  ******************************************************************************
+  * @file           : main.h
+  * @brief          : Header for main.c file.
+  *                   This file contains the common defines of the application.
+  ******************************************************************************
+  * @attention
+  *
+  * <h2><center>&copy; Copyright (c) 2020 STMicroelectronics.
+  * All rights reserved.</center></h2>
+  *
+  * This software component is licensed by ST under BSD 3-Clause license,
+  * the "License"; You may not use this file except in compliance with the
+  * License. You may obtain a copy of the License at:
+  *                        opensource.org/licenses/BSD-3-Clause
+  *
+  ******************************************************************************
+  */
 
 #ifndef PINMAP_H
 #define PINMAP_H
@@ -98,5 +123,11 @@
 #define DMR_CLK   GPIOE,3
 #define DMR_MOSI  GPIOE,4
 #define DMR_MISO  GPIOE,5
+
+/* HR_C6000 DMR AMBE (V_SPI) interface */
+#define V_SPI_CS   &GpioB,12
+#define V_SPI_CLK  GPIOB,13
+#define V_SPI_MISO GPIOB,14
+#define V_SPI_MOSI GPIOB,15
 
 #endif /* PINMAP_H */

@@ -1,8 +1,31 @@
 /*
  * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
- * 
+ * SPDX-FileCopyrightText: Copyright (c) 2020 STMicroelectronics
+ *
  * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * The HR_C6000 V_SPI (SPI2) initialization follows MX_SPI2_Init() in
+ * Core/Src/main.c from the OpenGD77 MD-UV380 firmware, Copyright (c) 2020
+ * STMicroelectronics, licensed under BSD-3-Clause.
  */
+
+/**
+  ******************************************************************************
+  * @file           : main.c
+  * @brief          : Main program body
+  ******************************************************************************
+  * @attention
+  *
+  * <h2><center>&copy; Copyright (c) 2020 STMicroelectronics.
+  * All rights reserved.</center></h2>
+  *
+  * This software component is licensed by ST under BSD 3-Clause license,
+  * the "License"; You may not use this file except in compliance with the
+  * License. You may obtain a copy of the License at:
+  *                        opensource.org/licenses/BSD-3-Clause
+  *
+  ******************************************************************************
+  */
 
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
@@ -17,6 +40,7 @@
 #include "interfaces/audio.h"
 #include "drivers/chSelector/chSelector.h"
 #include "drivers/audio/Cx000_dac.h"
+#include "drivers/SPI/spi_stm32.h"
 #include "drivers/GPS/gps_stm32.h"
 #include "core/gps.h"
 
@@ -51,6 +75,18 @@ void platform_init()
     toneGen_init();                  /* Initialise tone generator              */
     rtc_init();                      /* Initialise RTC                         */
     chSelector_init();               /* Initialise channel selector handler    */
+
+    /*
+     * HR_C6000 V_SPI data interface on SPI2: PB13 SCK, PB14 MISO, PB15 MOSI,
+     * PB12 chip select. Configuration from OpenGD77 MD-UV380
+     * Core/Src/main.c, MX_SPI2_Init(): master, CPOL high, CPHA 1 edge and
+     * prescaler 8, i.e. 42MHz APB1 / 8 = 5.25MHz.
+     */
+    gpio_setMode(V_SPI_CLK,  ALTERNATE | ALTERNATE_FUNC(5));
+    gpio_setMode(V_SPI_MISO, ALTERNATE | ALTERNATE_FUNC(5));
+    gpio_setMode(V_SPI_MOSI, ALTERNATE | ALTERNATE_FUNC(5));
+    spiStm32_init(&c6000_vspi, 5250000, SPI_FLAG_CPOL);
+
     audio_init();                    /* Initialise audio management module     */
 }
 

@@ -28,6 +28,7 @@ enum AdcChannel {
 
 extern const struct gpsDevice gps;
 extern const struct spiCustomDevice c6000_spi;
+extern const struct spiDevice c6000_vspi;
 extern const struct spiDevice nvm_spi;
 extern const struct Adc adc1;
 
