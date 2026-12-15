@@ -18,6 +18,8 @@
 > 2. 新版源码仍**不包含 AMBE 声码器代码**。它要求用户通过 OpenGD77 CPS 从自己机器的原厂固件中提取 AMBE donor，再在刷机时合并进固件。UV380 与 AetherDX 同为 STM32F405，可以研究“用户本地提供 donor、本地生成带 AMBE 固件”的方案，但 AetherDX 仓库和预编译固件中不能包含该二进制；公开版若要支持 DMR 语音，仍需合法 AMBE 来源。
 >
 > 参考：[OpenGD77 R20260131 sources_and_tools](https://opengd77.eu/index.php?dir=MDUV380_DM1701_RT3S_RT84/R20260131/sources_and_tools/)、[OpenGD77 用户指南](https://github.com/LibreDMR/OpenGD77_UserGuide/blob/master/OpenGD77_User_Guide_CN.md)。本地解压参考副本为 `D:\tyt uv380\opengd77-ref\OpenGD77-MDUV380-20260131\OpenGD77_MDUV380_DM1701_20260130`。
+>
+> **2026-12-15 许可确认：** 用户就“仅自用电台并重新发布开源”向 OpenGD77 维护者询问，维护者答复可以自由使用。因此 AetherDX 改为直接复用 OpenGD77 MD-UV380 源码推进 DMR 移植，不再走逐行 clean-room 重写；复用文件保留原版权声明与许可证文本，并在本项目文档中记录来源和许可确认。该确认仅覆盖 OpenGD77 项目有权许可的代码，不覆盖从原厂固件提取的 AMBE donor 二进制或其他第三方组件。
 
 ---
 
