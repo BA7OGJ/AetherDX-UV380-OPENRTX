@@ -40,6 +40,7 @@ enum uiScreen
     MENU_CONTACTS,
     MENU_GPS,
     MENU_APRS,
+    MENU_APRS_SETTINGS,
     MENU_APRS_RX,
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
@@ -102,9 +103,17 @@ enum aprsMenuItems
     APRS_BEACON,        ///< Automatic beacon interval.
     APRS_PATH,          ///< Digipeater path.
     APRS_RX,            ///< Receive decoder enabled.
-    APRS_LAST,          ///< Most recent received packet.
-    APRS_SEND,          ///< Send one beacon now.
-    APRS_ENTRIES        ///< Number of entries in the page.
+    APRS_ENTRIES        ///< Number of entries on the settings page.
+};
+
+/**
+ * Entries of the top-level APRS page.
+ */
+enum aprsMainItems
+{
+    APRS_MAIN_SEND = 0, ///< Send one beacon now.
+    APRS_MAIN_SETTINGS, ///< Open the APRS settings page.
+    APRS_MAIN_ENTRIES   ///< Number of entries on the top-level page.
 };
 #endif
 
@@ -252,7 +261,6 @@ typedef struct ui_state_t
     bool timedate_gps_synced;
     // Inbox page: 0 = APRS RX, 1 = DMR RX (reserved), 2 = DMR TX (reserved)
     uint8_t inbox_page;
-    bool inbox_from_aprs;
     freq_t new_rx_frequency;
     freq_t new_tx_frequency;
     char new_rx_freq_buf[14];
@@ -309,6 +317,7 @@ extern state_t last_state;
 extern bool    macro_latched;
 extern const char *menu_items[];
 extern const char *aprs_items[];
+extern const char *aprs_main_items[];
 extern const char *settings_items[];
 extern const char *display_items[];
 extern const char *settings_gps_items[];

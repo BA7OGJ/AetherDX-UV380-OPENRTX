@@ -807,16 +807,6 @@ static int _ui_getAprsValueName(char *buf, uint8_t max_len, uint8_t index)
                       (last_state.settings.aprsRxEnabled) ? "On" : "Off");
             break;
 
-        case APRS_LAST:
-        {
-            const uint8_t count = aprsRxStoreCount();
-            if(count == 0)
-                sniprintf(buf, max_len, "None");
-            else
-                sniprintf(buf, max_len, "%u pkt", count);
-            break;
-        }
-
         default:
             buf[0] = '\0';
             break;
@@ -865,6 +855,60 @@ static void _ui_getAprsGpsString(char *buf, const size_t len)
 }
 
 void _ui_drawMenuAprs(ui_state_t* ui_state)
+{
+    gfx_clearScreen();
+
+    /* Top bar with clock and battery, same as the main screen. */
+    _ui_drawMainTop(ui_state);
+
+    /* Frequency and operating mode on the first line. */
+    freq_t freq = platform_getPttStatus() ? last_state.channel.tx_frequency
+                                          : last_state.channel.rx_frequency;
+    char freq_str[16] = { 0 };
+    sniprintf(freq_str, sizeof(freq_str), "%03lu.%03lu",
+              (unsigned long)(freq / 1000000lu),
+              (unsigned long)((freq % 1000000lu) / 1000lu));
+
+    const char *mode_str = "--";
+    if(last_state.channel.mode == OPMODE_FM)
+        mode_str = (last_state.channel.bandwidth == BW_12_5) ? "NFM" : "FM";
+    #ifdef CONFIG_M17
+    else if(last_state.channel.mode == OPMODE_M17)
+        mode_str = "M17";
+    #endif
+
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
+              color_white, "%s %s", freq_str, mode_str);
+
+    /* GPS fix status, on the right of the frequency line. */
+    char gps_str[24] = { 0 };
+    _ui_getAprsGpsString(gps_str, sizeof(gps_str));
+    gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_RIGHT,
+              color_white, "%s", gps_str);
+
+    /* Only the Send action and the settings entry live on this page. */
+    point_t pos = layout.line2_pos;
+
+    for(uint8_t i = 0; i < APRS_MAIN_ENTRIES; i++)
+    {
+        color_t text_color = color_white;
+        if(i == ui_state->menu_selected)
+        {
+            text_color = color_selected_text;
+            point_t rect_pos = { 0, pos.y - layout.menu_h + 3 };
+            gfx_drawRect(rect_pos, CONFIG_SCREEN_WIDTH, layout.menu_h,
+                         color_selected, true);
+        }
+
+        gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, text_color,
+                  "%s", aprs_main_items[i]);
+        pos.y += layout.menu_h;
+    }
+
+    _ui_drawMainBottom();
+}
+
+void _ui_drawMenuAprsSettings(ui_state_t* ui_state)
 {
     gfx_clearScreen();
 

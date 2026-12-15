@@ -91,6 +91,7 @@ extern void _ui_drawSettingsGPS(ui_state_t* ui_state);
 #endif
 #ifdef CONFIG_APRS
 extern void _ui_drawMenuAprs(ui_state_t* ui_state);
+extern void _ui_drawMenuAprsSettings(ui_state_t* ui_state);
 extern void _ui_drawMenuAprsRx(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsAccessibility(ui_state_t* ui_state);
@@ -151,9 +152,13 @@ const char *aprs_items[] =
     "Comment",
     "Beacon",
     "Path",
-    "RX Decode",
-    "Last RX",
-    "Send"
+    "RX Decode"
+};
+
+const char *aprs_main_items[] =
+{
+    "Send",
+    "Settings"
 };
 #endif
 
@@ -2065,7 +2070,6 @@ void ui_updateFSM(bool *sync_rtx)
                         case M_MESSAGES:
 #ifdef CONFIG_APRS
                             ui_state.inbox_page = 0;
-                            ui_state.inbox_from_aprs = false;
                             state.ui_screen = MENU_APRS_RX;
 #else
                             state.ui_screen = MESSAGES_LIST;
@@ -2164,8 +2168,32 @@ void ui_updateFSM(bool *sync_rtx)
                     _ui_menuBack(MENU_TOP);
                 break;
 #ifdef CONFIG_APRS
-            // APRS page: beacon settings, receiver and manual transmission
+            // Top-level APRS page: send action and settings sub-page
             case MENU_APRS:
+                if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                    _ui_menuUp(APRS_MAIN_ENTRIES);
+                else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                    _ui_menuDown(APRS_MAIN_ENTRIES);
+                else if(msg.keys & KEY_ENTER)
+                {
+                    if(ui_state.menu_selected == APRS_MAIN_SEND)
+                    {
+                        aprs_requestBeacon();
+                    }
+                    else if(ui_state.menu_selected == APRS_MAIN_SETTINGS)
+                    {
+                        ui_state.menu_selected = 0;
+                        ui_state.edit_mode = false;
+                        state.ui_screen = MENU_APRS_SETTINGS;
+                    }
+                }
+                else if(msg.keys & KEY_ESC)
+                {
+                    _ui_menuBack(MENU_TOP);
+                }
+                break;
+            // APRS settings sub-page
+            case MENU_APRS_SETTINGS:
                 if(ui_state.edit_mode)
                 {
                     const bool editingCallsign =
@@ -2298,22 +2326,14 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.settings.aprsRxEnabled =
                                     (state.settings.aprsRxEnabled == 0) ? 1 : 0;
                                 break;
-                            case APRS_LAST:
-                                ui_state.inbox_page = 0;
-                                ui_state.inbox_from_aprs = true;
-                                ui_state.menu_selected = 0;
-                                state.ui_screen = MENU_APRS_RX;
-                                break;
-                            case APRS_SEND:
-                                aprs_requestBeacon();
-                                break;
                             default:
                                 break;
                         }
                     }
                     else if(msg.keys & KEY_ESC)
                     {
-                        _ui_menuBack(MENU_TOP);
+                        state.ui_screen = MENU_APRS;
+                        ui_state.menu_selected = APRS_MAIN_SETTINGS;
                     }
                 }
                 break;
@@ -2321,15 +2341,7 @@ void ui_updateFSM(bool *sync_rtx)
             case MENU_APRS_RX:
                 if(msg.keys & KEY_ESC)
                 {
-                    if(ui_state.inbox_from_aprs)
-                    {
-                        state.ui_screen = MENU_APRS;
-                        ui_state.menu_selected = APRS_LAST;
-                    }
-                    else
-                    {
-                        _ui_menuBack(MENU_TOP);
-                    }
+                    _ui_menuBack(MENU_TOP);
                 }
                 else if(msg.keys & KEY_LEFT)
                 {
@@ -3235,6 +3247,10 @@ bool ui_updateGUI()
         // APRS menu screen
         case MENU_APRS:
             _ui_drawMenuAprs(&ui_state);
+            break;
+        // APRS settings sub-page
+        case MENU_APRS_SETTINGS:
+            _ui_drawMenuAprsSettings(&ui_state);
             break;
         // Received APRS packet viewer
         case MENU_APRS_RX:
