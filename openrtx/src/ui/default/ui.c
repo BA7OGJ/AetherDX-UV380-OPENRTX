@@ -100,7 +100,7 @@ extern void _ui_drawMenuRestore(ui_state_t* ui_state);
 extern void _ui_drawMenuInfo(ui_state_t* ui_state);
 extern void _ui_drawMenuAbout(ui_state_t* ui_state);
 #ifdef CONFIG_RTC
-extern void _ui_drawSettingsTimeDate();
+extern void _ui_drawSettingsTimeDate(ui_state_t* ui_state);
 extern void _ui_drawSettingsTimeDateSet(ui_state_t* ui_state);
 #endif
 extern void _ui_drawSettingsDisplay(ui_state_t* ui_state);
@@ -607,53 +607,90 @@ static void _ui_timedate_add_digit(datetime_t *timedate, uint8_t pos,
 {
     vp_flush();
     vp_queueInteger(number);
-    if (pos == 2 || pos == 4)
+    if (pos == 4 || pos == 6)
         vp_queuePrompt(PROMPT_SLASH);
-    // just indicates separation of date and time.
-    if (pos==6) // start of time.
+    // Just indicates separation of date and time.
+    if (pos == 8) // start of time.
         vp_queueString("hh:mm", vpAnnounceCommonSymbols|vpAnnounceLessCommonSymbols);
-    if (pos == 8)
+    if (pos == 10)
         vp_queuePrompt(PROMPT_COLON);
     vp_play();
 
     switch(pos)
     {
-        // Set date
+        // Set year, keeping only the last two digits as datetime_t stores
+        // a year in the range 0 - 99.
         case 1:
-            timedate->date += number * 10;
-            break;
         case 2:
-            timedate->date += number;
+        case 3:
+        case 4:
+            timedate->year =
+                (uint8_t) (((timedate->year * 10U) + number) % 100U);
             break;
         // Set month
-        case 3:
-            timedate->month += number * 10;
-            break;
-        case 4:
-            timedate->month += number;
-            break;
-        // Set year
         case 5:
-            timedate->year += number * 10;
+            timedate->month = number * 10;
             break;
         case 6:
-            timedate->year += number;
+            timedate->month += number;
             break;
-        // Set hour
+        // Set day of month
         case 7:
-            timedate->hour += number * 10;
+            timedate->date = number * 10;
             break;
         case 8:
+            timedate->date += number;
+            break;
+        // Set hour
+        case 9:
+            timedate->hour = number * 10;
+            break;
+        case 10:
             timedate->hour += number;
             break;
         // Set minute
-        case 9:
-            timedate->minute += number * 10;
+        case 11:
+            timedate->minute = number * 10;
             break;
-        case 10:
+        case 12:
             timedate->minute += number;
             break;
     }
+}
+#endif
+
+#ifdef CONFIG_RTC
+/**
+ * @brief Synchronise the RTC with the last timestamp received from the GPS.
+ *
+ * The GPS timestamp is in UTC, matching the representation stored by the RTC
+ * and the global radio state.
+ *
+ * @param ui_state: UI state, used to record the successful synchronisation.
+ * @return true if the RTC was updated, false if no valid GPS time is available.
+ */
+static bool _ui_timedateSyncFromGps(ui_state_t *ui_state)
+{
+    if((last_state.gpsDetected == false) ||
+       (last_state.settings.gps_enabled == 0))
+        return false;
+
+    if((last_state.gps_data.fix_quality == FIX_QUALITY_NO_FIX) ||
+       (last_state.gps_data.fix_quality == FIX_QUALITY_ESTIMATED))
+        return false;
+
+    const datetime_t timestamp = last_state.gps_data.timestamp;
+
+    if((timestamp.month < 1) || (timestamp.month > 12) ||
+       (timestamp.date < 1) || (timestamp.date > 31) ||
+       (timestamp.hour < 0) || (timestamp.hour > 23) ||
+       (timestamp.minute < 0) || (timestamp.minute > 59))
+        return false;
+
+    platform_setTime(timestamp);
+    state.time = timestamp;
+    ui_state->timedate_gps_synced = true;
+    return true;
 }
 #endif
 
@@ -2307,6 +2344,8 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_RTC
                         case S_TIMEDATE:
                             state.ui_screen = SETTINGS_TIMEDATE;
+                            ui_state.timedate_gps_page = false;
+                            ui_state.timedate_gps_synced = false;
                             break;
 #endif
 #ifdef CONFIG_GPS
@@ -2395,7 +2434,35 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_RTC
             // Time&Date settings screen
             case SETTINGS_TIMEDATE:
-                if(msg.keys & KEY_ENTER)
+                if(msg.keys & (KEY_LEFT | KEY_RIGHT |
+                               KNOB_LEFT | KNOB_RIGHT))
+                {
+                    // Flip between the clock and the GPS synchronisation page
+                    ui_state.timedate_gps_page =
+                        (ui_state.timedate_gps_page == false);
+                    ui_state.timedate_gps_synced = false;
+
+                    if(ui_state.timedate_gps_page)
+                    {
+                        // Let the GPS keep the clock aligned while the page is
+                        // displayed, and try an immediate synchronisation if a
+                        // valid timestamp is already available.
+                        state.settings.gpsSetTime = 1;
+                        _ui_timedateSyncFromGps(&ui_state);
+                    }
+                }
+                else if(ui_state.timedate_gps_page)
+                {
+                    if(msg.keys & KEY_ENTER)
+                    {
+                        state.settings.gpsSetTime = 1;
+                        if(_ui_timedateSyncFromGps(&ui_state))
+                            vp_announceSettingsTimeDate();
+                    }
+                    else if(msg.keys & KEY_ESC)
+                        _ui_menuBack(MENU_SETTINGS);
+                }
+                else if(msg.keys & KEY_ENTER)
                 {
                     // Switch to set Time&Date mode
                     state.ui_screen = SETTINGS_TIMEDATE_SET;
@@ -2403,7 +2470,7 @@ void ui_updateFSM(bool *sync_rtx)
                     ui_state.input_position = 0;
                     memset(&ui_state.new_timedate, 0, sizeof(datetime_t));
                     vp_announceBuffer(&currentLanguage->timeAndDate,
-                                      true, false, "dd/mm/yy");
+                                      true, false, "yyyy/mm/dd");
                 }
                 else if(msg.keys & KEY_ESC)
                     _ui_menuBack(MENU_SETTINGS);
@@ -2429,7 +2496,7 @@ void ui_updateFSM(bool *sync_rtx)
                 else if(input_isNumberPressed(msg))
                 {
                     // Discard excess digits
-                    if(ui_state.input_position > TIMEDATE_DIGITS)
+                    if(ui_state.input_position >= TIMEDATE_DIGITS)
                         break;
                     ui_state.input_position += 1;
                     ui_state.input_number = input_getPressedNumber(msg);
@@ -3093,7 +3160,7 @@ bool ui_updateGUI()
 #ifdef CONFIG_RTC
         // Time&Date settings screen
         case SETTINGS_TIMEDATE:
-            _ui_drawSettingsTimeDate();
+            _ui_drawSettingsTimeDate(&ui_state);
             break;
         // Time&Date settings screen, edit mode
         case SETTINGS_TIMEDATE_SET:

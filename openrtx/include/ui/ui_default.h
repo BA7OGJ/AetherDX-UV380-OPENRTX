@@ -22,8 +22,8 @@
 #define MAX_ENTRY_LEN 21
 // Frequency digits
 #define FREQ_DIGITS 7
-// Time & Date digits
-#define TIMEDATE_DIGITS 10
+// Time & Date digits, in YYYYMMDDHHMM order
+#define TIMEDATE_DIGITS 12
 // Max number of UI events
 #define MAX_NUM_EVENTS 16
 
@@ -245,6 +245,9 @@ typedef struct ui_state_t
     uint16_t input_position;
     uint8_t input_set;
     long long last_keypress;
+    // Time&Date page showing the GPS time synchronisation status
+    bool timedate_gps_page;
+    bool timedate_gps_synced;
     freq_t new_rx_frequency;
     freq_t new_tx_frequency;
     char new_rx_freq_buf[14];
@@ -256,7 +259,7 @@ typedef struct ui_state_t
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
     datetime_t new_timedate;
-    char new_date_buf[9];
+    char new_date_buf[11];
     char new_time_buf[9];
 #endif
     char new_callsign[10];

@@ -1250,18 +1250,80 @@ void _ui_drawSettingsGPS(ui_state_t* ui_state)
 #endif
 
 #ifdef CONFIG_RTC
-void _ui_drawSettingsTimeDate()
+void _ui_drawSettingsTimeDate(ui_state_t* ui_state)
 {
     gfx_clearScreen();
-    datetime_t local_time = utcToLocalTime(last_state.time,
-                                           last_state.settings.utc_timezone);
-    // Print "Time&Date" on top bar
+
+    /* Print "Time&Date" on top bar */
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
               color_title, currentLanguage->timeAndDate);
-    // Print current time and date
+
+    if(ui_state->timedate_gps_page)
+    {
+        /* GPS time synchronisation page */
+        gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
+                  color_white, "via GPS");
+
+        const char *status = "No GPS";
+        datetime_t gps_time = last_state.gps_data.timestamp;
+        bool time_valid = false;
+
+        if(last_state.gpsDetected == false)
+        {
+            status = "No GPS";
+        }
+        else if(last_state.settings.gps_enabled == 0)
+        {
+            status = "GPS off";
+        }
+        else if((last_state.gps_data.fix_quality == FIX_QUALITY_NO_FIX) ||
+                (last_state.gps_data.fix_quality == FIX_QUALITY_ESTIMATED))
+        {
+            status = "No fix";
+        }
+        else if((gps_time.month < 1) || (gps_time.month > 12) ||
+                (gps_time.date < 1) || (gps_time.date > 31) ||
+                (gps_time.hour < 0) || (gps_time.hour > 23) ||
+                (gps_time.minute < 0) || (gps_time.minute > 59))
+        {
+            status = "No time";
+        }
+        else
+        {
+            time_valid = true;
+            status = (ui_state->timedate_gps_synced) ? "Synced" : "Ready";
+        }
+
+        gfx_print(layout.line3_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", status);
+
+        if(time_valid)
+        {
+            datetime_t local_gps = utcToLocalTime(gps_time,
+                                                  last_state.settings.utc_timezone);
+            gfx_print(layout.line4_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                      color_white, "%04u/%02d/%02d %02d:%02d",
+                      (unsigned int) (2000 + local_gps.year),
+                      local_gps.month, local_gps.date,
+                      local_gps.hour, local_gps.minute);
+        }
+        else
+        {
+            gfx_print(layout.line4_pos, layout.menu_font, TEXT_ALIGN_CENTER,
+                      color_white, "Enter to sync");
+        }
+
+        return;
+    }
+
+    datetime_t local_time = utcToLocalTime(last_state.time,
+                                           last_state.settings.utc_timezone);
+
+    /* Print current date and time in YYYY/MM/DD order */
     gfx_print(layout.line2_pos, layout.input_font, TEXT_ALIGN_CENTER,
-              color_white, "%02d/%02d/%02d",
-              local_time.date, local_time.month, local_time.year);
+              color_white, "%04u/%02d/%02d",
+              (unsigned int) (2000 + local_time.year),
+              local_time.month, local_time.date);
     gfx_print(layout.line3_large_pos, layout.input_font, TEXT_ALIGN_CENTER,
               color_white, "%02d:%02d:%02d",
               local_time.hour, local_time.minute, local_time.second);
@@ -1277,27 +1339,27 @@ void _ui_drawSettingsTimeDateSet(ui_state_t* ui_state)
               color_title, currentLanguage->timeAndDate);
     if(ui_state->input_position <= 0)
     {
-        strcpy(ui_state->new_date_buf, "__/__/__");
+        strcpy(ui_state->new_date_buf, "____/__/__");
         strcpy(ui_state->new_time_buf, "__:__:00");
     }
     else
     {
         char input_char = ui_state->input_number + '0';
-        // Insert date digit
-        if(ui_state->input_position <= 6)
+        // Insert date digit, in YYYY/MM/DD order
+        if(ui_state->input_position <= 8)
         {
             uint8_t pos = ui_state->input_position -1;
-            // Skip "/"
-            if(ui_state->input_position > 2) pos += 1;
+            // Skip "/" after the year and after the month
             if(ui_state->input_position > 4) pos += 1;
+            if(ui_state->input_position > 6) pos += 1;
             ui_state->new_date_buf[pos] = input_char;
         }
         // Insert time digit
         else
         {
-            uint8_t pos = ui_state->input_position -7;
+            uint8_t pos = ui_state->input_position -9;
             // Skip ":"
-            if(ui_state->input_position > 8) pos += 1;
+            if(ui_state->input_position > 10) pos += 1;
             ui_state->new_time_buf[pos] = input_char;
         }
     }
