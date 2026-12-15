@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # OpenGD77 MD-UV380 普通 DMR 引擎移植到 AetherDX RTX 的计划
 
 - 日期：2026-12-15

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # OpenGD77 DMR 解析与 AetherDX 抽取方案
 
 > 只读分析文档，面向 AetherDX / OpenRTX（UV380：STM32F405 + HR-C6000 + AT1846S）。

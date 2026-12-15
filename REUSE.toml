@@ -27,6 +27,7 @@ path = [
     "voiceprompts.vpc",
     "osx.txt",
     "tests/unit/assets/**/*",
+    "firmware/**/*",
     "README.md",
     "CONTRIBUTING.md",
     "99-openrtx.rules",

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # OpenGD77 发射功率设置机制解析与 AetherDX（TYT MD-UV380）移植建议
 
 > 面向 AetherDX / OpenRTX 的只读参考分析。

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # OpenGD77 MD-UV380 AMBE 语音复用分析
 
 > 只读分析文档，面向 AetherDX / OpenRTX（TYT MD-UV380：STM32F405 + HR-C6000 + AT1846S）。
