@@ -10,6 +10,7 @@
 #include "core/datatypes.h"
 #include <stdint.h>
 #include "core/cps.h"
+#include "interfaces/dmr.h"
 #include <pthread.h>
 #include <sys/types.h>
 
@@ -53,6 +54,21 @@ typedef struct {
     char M17_link[10];            /**  M17 LSF traffic originator */
     char M17_refl[10];            /**  M17 LSF reflector module   */
     char M17_meta_text[53];       /**< M17 Meta Text              */
+
+    uint32_t selfId;              /**< DMR local ID, zero if unset   */
+    uint32_t destinationId;       /**< DMR destination ID/talkgroup  */
+    uint8_t  colorCode;           /**< DMR expected color code       */
+    uint8_t  timeSlot;            /**< DMR expected time slot        */
+
+    bool     synced;              /**< DMR colour/slot synchronization */
+    bool     callValid;           /**< DMR received LC is usable      */
+    bool     callActive;          /**< DMR call in progress           */
+    uint8_t  callType;            /**< DMR call type (enum dmrCallType) */
+    uint8_t  rxColorCode;         /**< DMR received color code        */
+    uint8_t  rxTimeSlot;          /**< DMR received time slot         */
+    uint32_t rxSourceId;          /**< DMR received source ID         */
+    uint32_t rxDestinationId;     /**< DMR received destination ID    */
+    uint8_t  lc[DMR_ENGINE_LC_SIZE]; /**< DMR raw link control bytes  */
 } rtxStatus_t;
 
 /**

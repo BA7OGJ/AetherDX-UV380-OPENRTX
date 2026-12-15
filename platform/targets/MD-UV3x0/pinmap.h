@@ -124,6 +124,11 @@
 #define DMR_MOSI  GPIOE,4
 #define DMR_MISO  GPIOE,5
 
+/* HR_C6000 DMR interrupt lines: timeslot, system, RF TX */
+#define C6000_TS    GPIOC,0
+#define C6000_SYS   GPIOC,1
+#define C6000_RF_TX GPIOC,2
+
 /* HR_C6000 DMR AMBE (V_SPI) interface */
 #define V_SPI_CS   &GpioB,12
 #define V_SPI_CLK  GPIOB,13

@@ -13,6 +13,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
 #include "interfaces/radio.h"
+#include "interfaces/cps_io.h"
 #include "core/event.h"
 #include "rtx/rtx.h"
 #include <string.h>
@@ -107,6 +108,48 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.canRxEn = state.settings.m17_can_rx;
             strncpy(rtx_cfg.source_address,      state.settings.callsign, 10);
             strncpy(rtx_cfg.destination_address, state.channel.m17_dest, 10);
+
+            #ifdef CONFIG_DMR
+            /*
+             * DMR receive configuration. Non-DMR channels or invalid channel
+             * data fall back to a safe color code and time slot.
+             */
+            rtx_cfg.selfId        = 0;
+            rtx_cfg.destinationId = 0;
+            rtx_cfg.colorCode     = 1;
+            rtx_cfg.timeSlot      = 1;
+
+            if (state.channel.mode == OPMODE_DMR)
+            {
+                /*
+                 * The dmr union member is only meaningful when the channel
+                 * carries valid DMR timing data. A channel switched from FM
+                 * with the macro key keeps whatever FM tone bytes are in the
+                 * union, whose second byte is rarely a valid time slot; in
+                 * that case use the common DMR defaults instead.
+                 */
+                const uint8_t timeSlot = state.channel.dmr.dmr_timeslot;
+                const bool haveDmrData = (timeSlot == 1) || (timeSlot == 2);
+
+                if (haveDmrData)
+                {
+                    rtx_cfg.colorCode = state.channel.dmr.rxColorCode;
+                    rtx_cfg.timeSlot = timeSlot;
+
+                    const uint16_t contactIndex =
+                        state.channel.dmr.contact_index;
+                    if (contactIndex != 0)
+                    {
+                        contact_t contact;
+                        if ((cps_readContact(&contact, contactIndex) == 0) &&
+                            (contact.mode == OPMODE_DMR))
+                        {
+                            rtx_cfg.destinationId = contact.info.dmr.id;
+                        }
+                    }
+                }
+            }
+            #endif
 
             pthread_mutex_unlock(&rtx_mutex);
 

@@ -10,6 +10,9 @@
 #include "peripherals/gpio.h"
 #include "calibration/calibInfo_MDx.h"
 #include "hwconfig.h"
+#ifdef CONFIG_DMR
+#include "interfaces/dmr.h"
+#endif
 #include <algorithm>
 #include "core/utils.h"
 #include "radioUtils.h"
@@ -28,6 +31,9 @@ static uint8_t rxModBias  = 0;                   // VCXO bias for RX
 static uint8_t txModBias  = 0;                   // VCXO bias for TX
 
 static enum opstatus radioStatus;                // Current operating status
+#ifdef CONFIG_DMR
+static enum opmode currentOpMode = OPMODE_NONE;  // Last operating mode applied
+#endif
 
 #if defined(PLATFORM_MDUV3x0)
 HR_C6000 C6000((const struct spiDevice *) &c6000_spi, { DMR_CS },
@@ -97,6 +103,18 @@ void radio_terminate()
 
 void radio_setOpmode(const enum opmode mode)
 {
+#ifdef CONFIG_DMR
+    /*
+     * The RTX switches the radio mode before disabling the old OpMode.
+     * Stop the DMR worker before touching C6000 registers so its EXTI/slot
+     * service cannot interleave with the new mode setup.
+     */
+    if ((currentOpMode == OPMODE_DMR) && (mode != OPMODE_DMR))
+        dmrEngineStop();
+
+    currentOpMode = mode;
+#endif
+
     switch(mode)
     {
         case OPMODE_FM:

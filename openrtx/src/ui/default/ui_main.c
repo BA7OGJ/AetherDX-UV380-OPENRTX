@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "ui/ui_default.h"
+#include "interfaces/dmr.h"
+#include "rtx/rtx.h"
 #include <string.h>
 #include "ui/ui_strings.h"
 #include "core/utils.h"
@@ -133,10 +135,65 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             break;
 
         case OPMODE_DMR:
-            // Print talkgroup
+        {
+            rtxStatus_t rtxStatus = *rtx_getStatus();
+            char dmrInfo[40] = { 0 };
+            const bool callVisible = rtxStatus.synced &&
+                                     rtxStatus.callActive &&
+                                     rtxStatus.callValid;
+
+            if(callVisible)
+            {
+                switch(rtxStatus.callType)
+                {
+                    case DMR_CALL_GROUP:
+                        sniprintf(dmrInfo, sizeof(dmrInfo), "TG %lu",
+                                  (unsigned long)rtxStatus.rxDestinationId);
+                        break;
+
+                    case DMR_CALL_PRIVATE:
+                        sniprintf(dmrInfo, sizeof(dmrInfo), "PC %lu",
+                                  (unsigned long)rtxStatus.rxDestinationId);
+                        break;
+
+                    case DMR_CALL_ALL:
+                        sniprintf(dmrInfo, sizeof(dmrInfo), "ALL");
+                        break;
+
+                    default:
+                        sniprintf(dmrInfo, sizeof(dmrInfo), "DST %lu",
+                                  (unsigned long)rtxStatus.rxDestinationId);
+                        break;
+                }
+            }
+            else
+            {
+                sniprintf(dmrInfo, sizeof(dmrInfo), "DMR RX");
+            }
+
             gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
-                    color_white, "DMR TG%s", "");
+                      color_white, "%s", dmrInfo);
+
+            if(callVisible)
+            {
+                sniprintf(dmrInfo, sizeof(dmrInfo), "SRC%lu CC%u TS%u",
+                          (unsigned long)rtxStatus.rxSourceId,
+                          rtxStatus.rxColorCode, rtxStatus.rxTimeSlot);
+            }
+            else if(rtxStatus.synced)
+            {
+                sniprintf(dmrInfo, sizeof(dmrInfo), "CC%u TS%u",
+                          rtxStatus.rxColorCode, rtxStatus.rxTimeSlot);
+            }
+            else
+            {
+                sniprintf(dmrInfo, sizeof(dmrInfo), "WAIT SYNC");
+            }
+
+            gfx_print(layout.line3_pos, layout.line3_font, TEXT_ALIGN_CENTER,
+                      color_white, "%s", dmrInfo);
             break;
+        }
 
         #ifdef CONFIG_M17
         case OPMODE_M17:

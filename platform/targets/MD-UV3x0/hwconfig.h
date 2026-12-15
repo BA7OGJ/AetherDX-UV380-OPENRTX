@@ -63,6 +63,9 @@ extern const struct Adc adc1;
 #define CONFIG_BAT_LIION
 #define CONFIG_BAT_NCELLS 2
 
+/* Device supports DMR mode */
+#define CONFIG_DMR
+
 /* Device supports M17 mode */
 // #define CONFIG_M17
 

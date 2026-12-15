@@ -1174,14 +1174,37 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             break;
         case 5:
             // Cycle through radio modes
-            #ifdef CONFIG_M17
+            #if defined(CONFIG_DMR) && defined(CONFIG_M17)
+            switch(state.channel.mode)
+            {
+                case OPMODE_FM:
+                    state.channel.mode = OPMODE_DMR;
+                    break;
+                case OPMODE_DMR:
+                    state.channel.mode = OPMODE_M17;
+                    break;
+                case OPMODE_M17:
+                    state.channel.mode = OPMODE_FM;
+                    break;
+                default:
+                    state.channel.mode = OPMODE_FM;
+                    break;
+            }
+            #elif defined(CONFIG_DMR)
+            if(state.channel.mode == OPMODE_FM)
+                state.channel.mode = OPMODE_DMR;
+            else //catch any invalid states so they don't get locked out
+                state.channel.mode = OPMODE_FM;
+            #elif defined(CONFIG_M17)
             if(state.channel.mode == OPMODE_FM)
                 state.channel.mode = OPMODE_M17;
             else if(state.channel.mode == OPMODE_M17)
                 state.channel.mode = OPMODE_FM;
             else //catch any invalid states so they don't get locked out
-            #endif
                 state.channel.mode = OPMODE_FM;
+            #else
+                state.channel.mode = OPMODE_FM;
+            #endif
             *sync_rtx = true;
             vp_announceRadioMode(state.channel.mode, queueFlags);
             break;
