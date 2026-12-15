@@ -10,6 +10,15 @@
 >
 > 引用约定：`firmware/...`、`tools/...` 指 OpenGD77 参考仓库；`openrtx/...`、`platform/...`、`meson.build` 指 AetherDX/OpenRTX 工作区。行号均指 `b843c1f` 中对应文件。另，分析时工作区已出现**未跟踪（不在 HEAD）的** `openrtx/include/protocols/DMR/` 与 `openrtx/src/protocols/DMR/` 文件（如 `BPTC19696.c`、`DMRCRC.c` 等，文件名与本文建议略有差异）；分析当时未见它们接入构建，随后可能已由并行任务修改 `meson.build`/`tests`。本文按 HEAD 现状评估，若这些都是并行进行的阶段 0 产物，提交前应按第 5 节审查许可与测试。
 
+> **2026-12-15 更新：MD-UV380 专用源码已存在。** 本文第 1-6 节基于 2022 年的 `b843c1f`（仅 GD-77/DM-1801/RD-5R，MK22）。OpenGD77 官方后来已发布 MD-380UV/RT-3S/DM-1701 的 STM32F405 源码（R20260131，包内路径 `OpenGD77_MDUV380_DM1701_20260130`）。其中 `application/source/hardware/HR-C6000.c`、`application/source/functions/trx.c`、`application/source/dmr_codec/` 与 `application/source/functions/hotspot.c` 才是 UV380 的直接参考，硬件与 AetherDX 同为 STM32F405 + AT1846S + HR-C6000。
+>
+> 复用前必须注意两点：
+>
+> 1. 新版 OpenGD77 的文件头是 BSD-3-Clause 加第 4 条“禁止商业使用”，与 AetherDX 的 GPL-3.0-or-later **不兼容**，不能直接复制进本仓库。2022 快照中的热点 FEC 文件是 GPL-2.0-or-later，因此此前 `protocols/DMR/` 的抽取仍然成立。若要使用新版普通 DMR 的 HR-C6000/状态机/UI 实现，只能参考其中的硬件事实和时序自行重新实现，或者先取得 OpenGD77 作者对相关文件的兼容许可。
+> 2. 新版源码仍**不包含 AMBE 声码器代码**。它要求用户通过 OpenGD77 CPS 从自己机器的原厂固件中提取 AMBE donor，再在刷机时合并进固件。UV380 与 AetherDX 同为 STM32F405，可以研究“用户本地提供 donor、本地生成带 AMBE 固件”的方案，但 AetherDX 仓库和预编译固件中不能包含该二进制；公开版若要支持 DMR 语音，仍需合法 AMBE 来源。
+>
+> 参考：[OpenGD77 R20260131 sources_and_tools](https://opengd77.eu/index.php?dir=MDUV380_DM1701_RT3S_RT84/R20260131/sources_and_tools/)、[OpenGD77 用户指南](https://github.com/LibreDMR/OpenGD77_UserGuide/blob/master/OpenGD77_User_Guide_CN.md)。本地解压参考副本为 `D:\tyt uv380\opengd77-ref\OpenGD77-MDUV380-20260131\OpenGD77_MDUV380_DM1701_20260130`。
+
 ---
 
 ## 0. 结论速览
