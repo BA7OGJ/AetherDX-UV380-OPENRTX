@@ -177,6 +177,28 @@ public:
     }
 
     /**
+     * Disable the CTCSS tone detection used during reception.
+     *
+     * This leaves the transmit CTCSS configuration untouched, so that a
+     * channel without RX CTCSS cannot inherit a stale detector setting from
+     * the previously tuned channel.
+     */
+    void disableRxCtcss()
+    {
+        maskSetRegister(0x3A, 0x001F, 0x0000);  // Disable CTCSS detection
+        i2c_writeReg16(0x4D, 0x0000);           // Clear CTCSS2 frequency
+    }
+
+    /**
+     * Disable the CTCSS tone transmitted along with the modulation.
+     */
+    void disableTxCtcss()
+    {
+        maskSetRegister(0x4E, 0x0600, 0x0000);  // Disable TX CTCSS
+        i2c_writeReg16(0x4A, 0x0000);           // Clear CTCSS1 frequency
+    }
+
+    /**
      * Check if CTCSS tone is detected when in RX mode.
      *
      * @return true if the RX CTCSS tone is being detected.
@@ -196,10 +218,8 @@ public:
      */
     inline void disableCtcss()
     {
-        maskSetRegister(0x4E, 0x0600, 0x0000);  // Disable TX CTCSS
-        maskSetRegister(0x3A, 0x001F, 0x0000);  // Disable CTCSS freq. detection
-        i2c_writeReg16(0x4A, 0x0000);           // Clear CTCSS1 frequency reg.
-        i2c_writeReg16(0x4D, 0x0000);           // Clear CTCSS2 frequency reg.
+        disableTxCtcss();
+        disableRxCtcss();
     }
 
     /**

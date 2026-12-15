@@ -165,9 +165,18 @@ void radio_enableRx()
         gpio_setPin(UHF_LNA_EN);
     }
 
+    /*
+     * Always update the detector state: reconfiguring from a channel with RX
+     * CTCSS to one without must clear the previous detection setting,
+     * otherwise the tone squelch stays closed and no audio is produced.
+     */
     if(config->rxToneEn)
     {
         at1846s.enableRxCtcss(config->rxTone);
+    }
+    else
+    {
+        at1846s.disableRxCtcss();
     }
 
     radioStatus = RX;
@@ -245,6 +254,10 @@ void radio_enableTx()
     if(config->txToneEn)
     {
         at1846s.enableTxCtcss(config->txTone);
+    }
+    else
+    {
+        at1846s.disableTxCtcss();
     }
 
     if (config->toneEn)
