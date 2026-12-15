@@ -36,8 +36,8 @@ constexpr size_t APRS_MAX_ADDRESSES = 8;
 constexpr size_t APRS_MAX_INFO = 256;
 
 /** Maximum size of an AX.25 frame, frame check sequence included. */
-constexpr size_t APRS_PACLEN = (APRS_MAX_ADDRESSES * APRS_ADDRESS_SIZE)
-                             + 2 + APRS_MAX_INFO;
+constexpr size_t APRS_PACLEN = (APRS_MAX_ADDRESSES * APRS_ADDRESS_SIZE) + 2
+                             + APRS_MAX_INFO;
 
 } // namespace aprs
 

@@ -29,16 +29,15 @@
 
 #include "protocols/DMR/dmrDefines.h"
 
-struct DMRLC
-{
-    bool     PF;           ///< Protected flag.
-    bool     R;            ///< Reserved flag.
-    int      FLCO;         ///< Full Link Control opcode.
-    uint8_t  FID;          ///< Feature identifier.
-    uint8_t  options;      ///< Link control options byte.
-    uint32_t srcId;        ///< Source DMR ID.
-    uint32_t dstId;        ///< Destination DMR ID or talkgroup.
-    uint8_t  rawData[12];  ///< Encoded LC with Reed-Solomon parity.
+struct DMRLC {
+    bool PF;             ///< Protected flag.
+    bool R;              ///< Reserved flag.
+    int FLCO;            ///< Full Link Control opcode.
+    uint8_t FID;         ///< Feature identifier.
+    uint8_t options;     ///< Link control options byte.
+    uint32_t srcId;      ///< Source DMR ID.
+    uint32_t dstId;      ///< Destination DMR ID or talkgroup.
+    uint8_t rawData[12]; ///< Encoded LC with Reed-Solomon parity.
 };
 
 #ifdef __cplusplus
@@ -56,8 +55,7 @@ void DMRLC0(struct DMRLC *lc);
  * @param dstId: destination DMR ID or talkgroup.
  * @param lc: structure to initialise.
  */
-void DMRLC3(int flco, unsigned int srcId, unsigned int dstId,
-            struct DMRLC *lc);
+void DMRLC3(int flco, unsigned int srcId, unsigned int dstId, struct DMRLC *lc);
 
 /**
  * Parse the nine link control bytes into fields.

@@ -26,13 +26,12 @@ extern "C" {
 /**
  * One received APRS packet, in the form shown by the user interface.
  */
-struct aprsRxRecord
-{
+struct aprsRxRecord {
     char source[APRS_RX_SOURCE_LEN]; ///< Source callsign, optionally with SSID.
     char info[APRS_RX_INFO_LEN];     ///< APRS information field.
-    bool hasPosition;                ///< True if latitude and longitude are valid.
-    int32_t latitude;                ///< Latitude, in millionths of a degree.
-    int32_t longitude;               ///< Longitude, in millionths of a degree.
+    bool hasPosition;  ///< True if latitude and longitude are valid.
+    int32_t latitude;  ///< Latitude, in millionths of a degree.
+    int32_t longitude; ///< Longitude, in millionths of a degree.
 };
 
 /**

@@ -28,12 +28,11 @@ extern const uint8_t aprs_beacon_intervals[APRS_BEACON_INTERVAL_COUNT];
 /**
  * Digipeater path used by an APRS beacon.
  */
-enum AprsPath
-{
-    APRS_PATH_DIRECT = 0,         ///< No digipeater.
-    APRS_PATH_WIDE1_1,            ///< WIDE1-1.
-    APRS_PATH_WIDE1_1_WIDE2_1,    ///< WIDE1-1, WIDE2-1.
-    APRS_PATH_COUNT               ///< Number of selectable paths.
+enum AprsPath {
+    APRS_PATH_DIRECT = 0,      ///< No digipeater.
+    APRS_PATH_WIDE1_1,         ///< WIDE1-1.
+    APRS_PATH_WIDE1_1_WIDE2_1, ///< WIDE1-1, WIDE2-1.
+    APRS_PATH_COUNT            ///< Number of selectable paths.
 };
 
 /**

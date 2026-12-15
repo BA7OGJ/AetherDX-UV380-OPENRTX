@@ -236,12 +236,11 @@ static void sendDmrSnapshot(void)
     if (emitLine("DMR fw=%s\r\n", aetherdxVersion) == false)
         return;
 
-    if (emitLine("DMR op_status=%s\r\n",
-                 opStatusName(status->opStatus)) == false)
+    if (emitLine("DMR op_status=%s\r\n", opStatusName(status->opStatus))
+        == false)
         return;
 
-    if (emitLine("DMR op_mode=%s\r\n",
-                 opModeName(status->opMode)) == false)
+    if (emitLine("DMR op_mode=%s\r\n", opModeName(status->opMode)) == false)
         return;
 
     if (emitLine("DMR running=%d\r\n", dmrStatus.running ? 1 : 0) == false)
@@ -250,32 +249,35 @@ static void sendDmrSnapshot(void)
     if (emitLine("DMR synced=%d\r\n", dmrStatus.synced ? 1 : 0) == false)
         return;
 
-    if (emitLine("DMR call_valid=%d\r\n", dmrStatus.callValid ? 1 : 0)
-        == false)
+    if (emitLine("DMR call_valid=%d\r\n", dmrStatus.callValid ? 1 : 0) == false)
         return;
 
     if (emitLine("DMR call_active=%d\r\n", dmrStatus.callActive ? 1 : 0)
         == false)
         return;
 
-    if (emitLine("DMR call_type=%s\r\n",
-                 dmrCallTypeName(dmrStatus.callType)) == false)
+    if (emitLine("DMR call_type=%s\r\n", dmrCallTypeName(dmrStatus.callType))
+        == false)
         return;
 
     if (emitLine("DMR color_code=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.colorCode)) == false)
+                 static_cast<unsigned long>(dmrStatus.colorCode))
+        == false)
         return;
 
     if (emitLine("DMR time_slot=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.timeSlot)) == false)
+                 static_cast<unsigned long>(dmrStatus.timeSlot))
+        == false)
         return;
 
     if (emitLine("DMR src=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.sourceId)) == false)
+                 static_cast<unsigned long>(dmrStatus.sourceId))
+        == false)
         return;
 
     if (emitLine("DMR dst=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.destinationId)) == false)
+                 static_cast<unsigned long>(dmrStatus.destinationId))
+        == false)
         return;
 
     if (emitLine("DMR lc=%s\r\n", lc) == false)
@@ -287,11 +289,13 @@ static void sendDmrSnapshot(void)
         return;
 
     if (emitLine("DMR sys_count=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.sysCount)) == false)
+                 static_cast<unsigned long>(dmrStatus.sysCount))
+        == false)
         return;
 
     if (emitLine("DMR lc_count=%lu\r\n",
-                 static_cast<unsigned long>(dmrStatus.lcCount)) == false)
+                 static_cast<unsigned long>(dmrStatus.lcCount))
+        == false)
         return;
 
     if (emitLine("DMR crc_errors=%lu\r\n",
@@ -341,8 +345,8 @@ static void sendSnapshot(void)
         == false)
         return;
 
-    if (emitLine("APRS op_status=%s\r\n",
-                 opStatusName(status->opStatus)) == false)
+    if (emitLine("APRS op_status=%s\r\n", opStatusName(status->opStatus))
+        == false)
         return;
 
     if (emitLine("APRS worker_started=%d\r\n",
@@ -351,7 +355,8 @@ static void sendSnapshot(void)
         return;
 
     if (emitLine("APRS want=%d\r\n",
-                 rxWant.load(std::memory_order_relaxed) ? 1 : 0) == false)
+                 rxWant.load(std::memory_order_relaxed) ? 1 : 0)
+        == false)
         return;
 
     if (emitLine("APRS stream=%ld\r\n",
@@ -365,28 +370,32 @@ static void sendSnapshot(void)
         return;
 
     if (emitLine("APRS path_status=%ld\r\n",
-                 static_cast<long>(
-                     rxPathStatus.load(std::memory_order_relaxed))) == false)
+                 static_cast<long>(rxPathStatus.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS open_errors=%lu\r\n",
                  static_cast<unsigned long>(
-                     rxOpenErrors.load(std::memory_order_relaxed))) == false)
+                     rxOpenErrors.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS read_errors=%lu\r\n",
                  static_cast<unsigned long>(
-                     rxReadErrors.load(std::memory_order_relaxed))) == false)
+                     rxReadErrors.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS samples=%lu\r\n",
                  static_cast<unsigned long>(
-                     rxSamples.load(std::memory_order_relaxed))) == false)
+                     rxSamples.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS blocks=%lu\r\n",
                  static_cast<unsigned long>(
-                     rxBlocks.load(std::memory_order_relaxed))) == false)
+                     rxBlocks.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS audio_min=%d\r\n",
@@ -406,26 +415,29 @@ static void sendSnapshot(void)
 
     if (emitLine("APRS decoded=%lu\r\n",
                  static_cast<unsigned long>(
-                     rxDecoded.load(std::memory_order_relaxed))) == false)
+                     rxDecoded.load(std::memory_order_relaxed)))
+        == false)
         return;
 
     if (emitLine("APRS carrier=%d\r\n",
-                 rxCarrier.load(std::memory_order_relaxed) ? 1 : 0) == false)
+                 rxCarrier.load(std::memory_order_relaxed) ? 1 : 0)
+        == false)
         return;
 
-    if (emitLine("APRS store=%lu\r\n",
-                 static_cast<unsigned long>(storeCount)) == false)
+    if (emitLine("APRS store=%lu\r\n", static_cast<unsigned long>(storeCount))
+        == false)
         return;
 
-    if (emitLine("APRS rssi=%ld\r\n",
-                 static_cast<long>(rtx_getRssi())) == false)
+    if (emitLine("APRS rssi=%ld\r\n", static_cast<long>(rtx_getRssi()))
+        == false)
         return;
 
     if (emitLine("APRS squelch=%d\r\n", squelch ? 1 : 0) == false)
         return;
 
     if (emitLine("APRS sql_level=%lu\r\n",
-                 static_cast<unsigned long>(status->sqlLevel)) == false)
+                 static_cast<unsigned long>(status->sqlLevel))
+        == false)
         return;
 
     if (emitLine("APRS last_source=%s\r\n", source) == false)
@@ -480,7 +492,7 @@ static void handleCommand(const char *line)
  */
 static void *debugThreadEntry(void *arg)
 {
-    (void) arg;
+    (void)arg;
 
     char line[DEBUG_COMMAND_LEN];
     size_t lineLength = 0;
@@ -500,14 +512,12 @@ static void *debugThreadEntry(void *arg)
                 }
                 lineLength = 0;
                 overflow = false;
-            }
-            else if ((c >= 32) && (c <= 126)) {
+            } else if ((c >= 32) && (c <= 126)) {
                 if (lineLength < (sizeof(line) - 1))
                     line[lineLength++] = c;
                 else
                     overflow = true;
-            }
-            else {
+            } else {
                 lineLength = 0;
                 overflow = false;
             }
@@ -525,11 +535,11 @@ void aprsDebugInit(void)
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, DEBUG_THREAD_STACK);
 
-    #ifdef _MIOSIX
+#ifdef _MIOSIX
     struct sched_param param;
     param.sched_priority = THREAD_PRIO_LOW;
     pthread_attr_setschedparam(&attr, &param);
-    #endif
+#endif
 
     pthread_t thread;
     pthread_create(&thread, &attr, debugThreadEntry, nullptr);

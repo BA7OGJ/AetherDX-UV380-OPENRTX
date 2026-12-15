@@ -42,33 +42,33 @@ typedef struct {
 
     bool toneEn;
 
-    uint8_t m17_can : 4;          /**< M17 Channel Access Number     */
-    bool canRxEn;                 /**< M17 Check CAN on RX           */
+    uint8_t m17_can : 4;            /**< M17 Channel Access Number     */
+    bool canRxEn;                   /**< M17 Check CAN on RX           */
 
-    char source_address[10];      /**< M17 call source address    */
-    char destination_address[10]; /**< M17 call routing address   */
-    bool invertRxPhase;           /**< M17 RX phase inversion     */
-    bool lsfOk;                   /**  M17 LSF is valid           */
-    char M17_dst[10];             /**  M17 LSF destination        */
-    char M17_src[10];             /**  M17 LSF source             */
-    char M17_link[10];            /**  M17 LSF traffic originator */
-    char M17_refl[10];            /**  M17 LSF reflector module   */
-    char M17_meta_text[53];       /**< M17 Meta Text              */
+    char source_address[10];        /**< M17 call source address    */
+    char destination_address[10];   /**< M17 call routing address   */
+    bool invertRxPhase;             /**< M17 RX phase inversion     */
+    bool lsfOk;                     /**  M17 LSF is valid           */
+    char M17_dst[10];               /**  M17 LSF destination        */
+    char M17_src[10];               /**  M17 LSF source             */
+    char M17_link[10];              /**  M17 LSF traffic originator */
+    char M17_refl[10];              /**  M17 LSF reflector module   */
+    char M17_meta_text[53];         /**< M17 Meta Text              */
 
-    uint32_t selfId;              /**< DMR local ID, zero if unset   */
-    uint32_t destinationId;       /**< DMR destination ID/talkgroup  */
-    uint8_t  colorCode;           /**< DMR expected color code       */
-    uint8_t  timeSlot;            /**< DMR expected time slot        */
+    uint32_t selfId;                /**< DMR local ID, zero if unset   */
+    uint32_t destinationId;         /**< DMR destination ID/talkgroup  */
+    uint8_t colorCode;              /**< DMR expected color code       */
+    uint8_t timeSlot;               /**< DMR expected time slot        */
 
-    bool     synced;              /**< DMR colour/slot synchronization */
-    bool     callValid;           /**< DMR received LC is usable      */
-    bool     callActive;          /**< DMR call in progress           */
-    uint8_t  callType;            /**< DMR call type (enum dmrCallType) */
-    uint8_t  rxColorCode;         /**< DMR received color code        */
-    uint8_t  rxTimeSlot;          /**< DMR received time slot         */
-    uint32_t rxSourceId;          /**< DMR received source ID         */
-    uint32_t rxDestinationId;     /**< DMR received destination ID    */
-    uint8_t  lc[DMR_ENGINE_LC_SIZE]; /**< DMR raw link control bytes  */
+    bool synced;                    /**< DMR colour/slot synchronization */
+    bool callValid;                 /**< DMR received LC is usable      */
+    bool callActive;                /**< DMR call in progress           */
+    uint8_t callType;               /**< DMR call type (enum dmrCallType) */
+    uint8_t rxColorCode;            /**< DMR received color code        */
+    uint8_t rxTimeSlot;             /**< DMR received time slot         */
+    uint32_t rxSourceId;            /**< DMR received source ID         */
+    uint32_t rxDestinationId;       /**< DMR received destination ID    */
+    uint8_t lc[DMR_ENGINE_LC_SIZE]; /**< DMR raw link control bytes  */
 } rtxStatus_t;
 
 /**

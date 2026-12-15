@@ -20,8 +20,7 @@ namespace aprs
 {
 
 /** One AX.25 frame, frame check sequence included. */
-struct HdlcFrame
-{
+struct HdlcFrame {
     std::array<uint8_t, APRS_PACLEN> data; ///< Frame bytes, FCS included.
     size_t len;                            ///< Number of valid bytes in data.
 };
@@ -72,8 +71,7 @@ public:
 
 private:
     /** Result of examining the current bit stream. */
-    enum class Signal
-    {
+    enum class Signal {
         FLAG,   ///< A flag sequence was received.
         ERROR,  ///< An invalid run of ones was received.
         NONE,   ///< A data bit was received.
@@ -81,8 +79,7 @@ private:
     };
 
     /** State of the HDLC receiver. */
-    enum class State
-    {
+    enum class State {
         WAITING, ///< Waiting for an opening flag.
         INFRAME, ///< Receiving frame data.
     };
@@ -116,14 +113,14 @@ private:
     /** Discard the frame being received and return to WAITING. */
     void dumpFrame();
 
-    uint8_t  onesCount;    ///< Number of consecutive one bits.
-    uint8_t  prevBit;      ///< Previous bit for NRZI decoding.
-    uint8_t  workingByte;  ///< Byte being assembled.
-    uint8_t  bitPos;       ///< Position within workingByte.
-    HdlcFrame demodFrame;  ///< Frame being received.
-    HdlcFrame readyFrame;  ///< Last frame with a valid check sequence.
-    bool      frameReady;  ///< A decoded frame is waiting to be consumed.
-    State     state;       ///< Current decoder state.
+    uint8_t onesCount;    ///< Number of consecutive one bits.
+    uint8_t prevBit;      ///< Previous bit for NRZI decoding.
+    uint8_t workingByte;  ///< Byte being assembled.
+    uint8_t bitPos;       ///< Position within workingByte.
+    HdlcFrame demodFrame; ///< Frame being received.
+    HdlcFrame readyFrame; ///< Last frame with a valid check sequence.
+    bool frameReady;      ///< A decoded frame is waiting to be consumed.
+    State state;          ///< Current decoder state.
 };
 
 } // namespace aprs

@@ -45,8 +45,7 @@ void aprsDebugPublishRxWant(bool want);
  * @param path: audio path identifier, negative when closed.
  * @param pathStatus: audio path status, negative when no path exists.
  */
-void aprsDebugPublishRxStream(int32_t stream, int32_t path,
-                              int32_t pathStatus);
+void aprsDebugPublishRxStream(int32_t stream, int32_t path, int32_t pathStatus);
 
 /** Record one APRS receive audio open failure. */
 void aprsDebugPublishRxOpenError(void);

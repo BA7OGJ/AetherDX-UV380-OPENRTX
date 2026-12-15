@@ -37,17 +37,15 @@ static void printHelp()
 
 int main(int argc, char *argv[])
 {
-    const char *outPath  = nullptr;
+    const char *outPath = nullptr;
     const char *callsign = "N0CALL";
-    const char *text     = "!4903.50N/07201.75W-OpenRTX APRS test";
-    uint32_t    rate     = DEFAULT_RATE;
+    const char *text = "!4903.50N/07201.75W-OpenRTX APRS test";
+    uint32_t rate = DEFAULT_RATE;
 
     int opt;
 
-    while ((opt = getopt(argc, argv, "o:c:t:s:h")) != -1)
-    {
-        switch (opt)
-        {
+    while ((opt = getopt(argc, argv, "o:c:t:s:h")) != -1) {
+        switch (opt) {
             case 'o':
                 outPath = optarg;
                 break;
@@ -74,8 +72,7 @@ int main(int argc, char *argv[])
         }
     }
 
-    if ((outPath == nullptr) || (rate == 0))
-    {
+    if ((outPath == nullptr) || (rate == 0)) {
         puts("Error: missing output file or invalid sample rate");
         printHelp();
         return -1;
@@ -83,26 +80,22 @@ int main(int argc, char *argv[])
 
     aprs::Ax25Frame frame;
 
-    if (frame.setDestination("APRS", 0) == false)
-    {
+    if (frame.setDestination("APRS", 0) == false) {
         puts("Error: cannot set destination address");
         return -1;
     }
 
-    if (frame.setSource(callsign, 0) == false)
-    {
+    if (frame.setSource(callsign, 0) == false) {
         puts("Error: invalid source callsign");
         return -1;
     }
 
-    if (frame.addDigipeater("WIDE1", 1) == false)
-    {
+    if (frame.addDigipeater("WIDE1", 1) == false) {
         puts("Error: cannot add digipeater");
         return -1;
     }
 
-    if (frame.setInfo(text) == false)
-    {
+    if (frame.setInfo(text) == false) {
         puts("Error: information field too long");
         return -1;
     }
@@ -112,8 +105,7 @@ int main(int argc, char *argv[])
     /* Opening flags double as the transmitter delay. */
     const size_t length = frame.encode(bits, sizeof(bits), 32);
 
-    if (length == 0)
-    {
+    if (length == 0) {
         puts("Error: encoding failed");
         return -1;
     }
@@ -123,23 +115,19 @@ int main(int argc, char *argv[])
 
     FILE *out = fopen(outPath, "wb");
 
-    if (out == nullptr)
-    {
+    if (out == nullptr) {
         printf("Error: cannot open %s\n", outPath);
         return -1;
     }
 
     size_t samples = 0;
 
-    while (modulator.running())
-    {
+    while (modulator.running()) {
         /* Scale the unsigned sample to a signed 16 bit value. */
         const int16_t sample = static_cast<int16_t>(
-                               (static_cast<int>(modulator.sample()) - 128)
-                               * 256);
+            (static_cast<int>(modulator.sample()) - 128) * 256);
 
-        if (fwrite(&sample, sizeof(sample), 1, out) != 1)
-        {
+        if (fwrite(&sample, sizeof(sample), 1, out) != 1) {
             puts("Error: write failed");
             fclose(out);
             return -1;
@@ -150,8 +138,8 @@ int main(int argc, char *argv[])
 
     fclose(out);
 
-    printf("Encoded %zu bits into %zu samples at %u Hz (%.2f s)\n",
-           length * 8, samples, rate,
+    printf("Encoded %zu bits into %zu samples at %u Hz (%.2f s)\n", length * 8,
+           samples, rate,
            static_cast<double>(samples) / static_cast<double>(rate));
 
     return 0;

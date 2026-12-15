@@ -11,14 +11,8 @@ namespace aprs
 {
 
 FrameDecoder::FrameDecoder() :
-    onesCount(0),
-    prevBit(0),
-    workingByte(0),
-    bitPos(0),
-    demodFrame(),
-    readyFrame(),
-    frameReady(false),
-    state(State::WAITING)
+    onesCount(0), prevBit(0), workingByte(0), bitPos(0), demodFrame(),
+    readyFrame(), frameReady(false), state(State::WAITING)
 {
     reset();
 }
@@ -29,31 +23,29 @@ FrameDecoder::~FrameDecoder()
 
 void FrameDecoder::reset()
 {
-    onesCount   = 0;
-    prevBit     = 0;
+    onesCount = 0;
+    prevBit = 0;
     workingByte = 0;
-    bitPos      = 0;
+    bitPos = 0;
     demodFrame.len = 0;
     readyFrame.len = 0;
-    frameReady  = false;
-    state       = State::WAITING;
+    frameReady = false;
+    state = State::WAITING;
 }
 
 bool FrameDecoder::decode(const uint8_t bit)
 {
     const uint8_t decoded = nrziDecode(bit);
-    const Signal signal   = countBits(decoded);
+    const Signal signal = countBits(decoded);
 
-    switch (state)
-    {
+    switch (state) {
         case State::WAITING:
             if (signal == Signal::FLAG)
                 state = State::INFRAME;
             break;
 
         case State::INFRAME:
-            switch (signal)
-            {
+            switch (signal) {
                 case Signal::FLAG:
                     closeFrame();
                     break;
@@ -95,22 +87,19 @@ uint8_t FrameDecoder::nrziDecode(const uint8_t bit)
 
 FrameDecoder::Signal FrameDecoder::countBits(const uint8_t bit)
 {
-    if ((onesCount == 5) && (bit == 0))
-    {
+    if ((onesCount == 5) && (bit == 0)) {
         /* Stuffed zero, discard it. */
         onesCount = 0;
         return Signal::IGNORE;
     }
 
-    if ((onesCount == 6) && (bit == 0))
-    {
+    if ((onesCount == 6) && (bit == 0)) {
         /* Six ones followed by a zero is an HDLC flag. */
         onesCount = 0;
         return Signal::FLAG;
     }
 
-    if ((onesCount == 6) && (bit == 1))
-    {
+    if ((onesCount == 6) && (bit == 1)) {
         /* Seven ones in a row: framing error. */
         onesCount = 0;
         return Signal::ERROR;
@@ -126,24 +115,22 @@ FrameDecoder::Signal FrameDecoder::countBits(const uint8_t bit)
 
 void FrameDecoder::closeFrame()
 {
-    if (demodFrame.len >= 2)
-    {
+    if (demodFrame.len >= 2) {
         const size_t last = demodFrame.len - 2;
         const uint16_t frameFcs =
             static_cast<uint16_t>(demodFrame.data[last])
             | (static_cast<uint16_t>(demodFrame.data[last + 1]) << 8);
         const uint16_t calcFcs = ax25Fcs(demodFrame.data.data(), last);
 
-        if (frameFcs == calcFcs)
-        {
+        if (frameFcs == calcFcs) {
             readyFrame = demodFrame;
             readyFrame.len = demodFrame.len;
             frameReady = true;
         }
     }
 
-    bitPos        = 0;
-    workingByte   = 0;
+    bitPos = 0;
+    workingByte = 0;
     demodFrame.len = 0;
 }
 
@@ -157,11 +144,10 @@ void FrameDecoder::addToFrame(const uint8_t bit)
 
     bitPos++;
 
-    if (bitPos >= 8)
-    {
+    if (bitPos >= 8) {
         demodFrame.data[demodFrame.len] = workingByte;
         demodFrame.len++;
-        bitPos      = 0;
+        bitPos = 0;
         workingByte = 0;
     }
 }
@@ -170,7 +156,7 @@ void FrameDecoder::dumpFrame()
 {
     state = State::WAITING;
     demodFrame.len = 0;
-    bitPos      = 0;
+    bitPos = 0;
     workingByte = 0;
 }
 

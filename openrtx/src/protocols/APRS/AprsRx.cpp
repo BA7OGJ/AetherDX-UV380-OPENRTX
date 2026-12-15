@@ -48,8 +48,7 @@ static bool parseDigits(const char *text, const size_t len, uint32_t &value)
 {
     uint32_t result = 0;
 
-    for (size_t i = 0; i < len; i++)
-    {
+    for (size_t i = 0; i < len; i++) {
         if (isDigit(text[i]) == false)
             return false;
 
@@ -72,8 +71,7 @@ static bool parseAddress(const uint8_t *in, char *call, uint8_t &ssid)
 {
     size_t len = 0;
 
-    for (size_t i = 0; i < ADDRESS_CALL_SIZE; i++)
-    {
+    for (size_t i = 0; i < ADDRESS_CALL_SIZE; i++) {
         const char c = static_cast<char>((in[i] >> 1) & 0x7F);
 
         if (c == ' ')
@@ -128,10 +126,10 @@ static bool parseCoordinate(const char *text, const size_t digits,
     uint32_t minutes = 0;
     uint32_t fraction = 0;
 
-    if ((parseDigits(text, digits, degrees) == false) ||
-        (parseDigits(text + digits, 2, minutes) == false) ||
-        (text[digits + 2] != '.') ||
-        (parseDigits(text + digits + 3, 2, fraction) == false))
+    if ((parseDigits(text, digits, degrees) == false)
+        || (parseDigits(text + digits, 2, minutes) == false)
+        || (text[digits + 2] != '.')
+        || (parseDigits(text + digits + 3, 2, fraction) == false))
         return false;
 
     const char hemisphere = text[digits + 5];
@@ -141,8 +139,8 @@ static bool parseCoordinate(const char *text, const size_t digits,
 
     const uint32_t min100 = (minutes * 100U) + fraction;
 
-    if ((minutes >= 60U) || (degrees > maxDegrees) ||
-        ((degrees == maxDegrees) && (min100 != 0U)))
+    if ((minutes >= 60U) || (degrees > maxDegrees)
+        || ((degrees == maxDegrees) && (min100 != 0U)))
         return false;
 
     coord = coordinateToMicro(degrees, min100);
@@ -207,8 +205,7 @@ static void parseInfo(AprsPacket &out)
 
     const char type = out.info[0];
 
-    if (type == '>')
-    {
+    if (type == '>') {
         out.status = true;
         return;
     }
@@ -219,8 +216,7 @@ static void parseInfo(AprsPacket &out)
     size_t positionOffset = 1;
     bool hasTimestamp = false;
 
-    if ((type == '@') || (type == '/'))
-    {
+    if ((type == '@') || (type == '/')) {
         if (len < (1 + TIMESTAMP_LEN))
             return;
 
@@ -231,8 +227,8 @@ static void parseInfo(AprsPacket &out)
 
         const char indicator = out.info[7];
 
-        if ((indicator != 'z') && (indicator != 'Z') && (indicator != '/') &&
-            (indicator != 'h') && (indicator != 'H'))
+        if ((indicator != 'z') && (indicator != 'Z') && (indicator != '/')
+            && (indicator != 'h') && (indicator != 'H'))
             return;
 
         positionOffset = 1 + TIMESTAMP_LEN;
@@ -263,17 +259,16 @@ static bool parseFrame(const uint8_t *data, const size_t len, AprsPacket &out)
     size_t addressCount = 0;
     bool lastAddress = false;
 
-    while ((lastAddress == false) &&
-           ((offset + APRS_ADDRESS_SIZE) <= payloadLen) &&
-           (addressCount < APRS_MAX_ADDRESSES))
-    {
+    while ((lastAddress == false)
+           && ((offset + APRS_ADDRESS_SIZE) <= payloadLen)
+           && (addressCount < APRS_MAX_ADDRESSES)) {
         lastAddress = (data[offset + (APRS_ADDRESS_SIZE - 1)] & 0x01) != 0;
         offset += APRS_ADDRESS_SIZE;
         addressCount++;
     }
 
-    if ((lastAddress == false) || (addressCount < 2) ||
-        ((offset + 2) > payloadLen))
+    if ((lastAddress == false) || (addressCount < 2)
+        || ((offset + 2) > payloadLen))
         return false;
 
     if ((data[offset] != CONTROL_UI) || (data[offset + 1] != PID_APRS))
@@ -282,8 +277,8 @@ static bool parseFrame(const uint8_t *data, const size_t len, AprsPacket &out)
     if (parseAddress(data, out.destination, out.destinationSsid) == false)
         return false;
 
-    if (parseAddress(&data[APRS_ADDRESS_SIZE], out.source,
-                     out.sourceSsid) == false)
+    if (parseAddress(&data[APRS_ADDRESS_SIZE], out.source, out.sourceSsid)
+        == false)
         return false;
 
     offset += 2;
@@ -301,10 +296,7 @@ static bool parseFrame(const uint8_t *data, const size_t len, AprsPacket &out)
     return true;
 }
 
-AprsRx::AprsRx() :
-    demodulator(),
-    pending(),
-    hasPending(false)
+AprsRx::AprsRx() : demodulator(), pending(), hasPending(false)
 {
     reset();
 }
@@ -327,8 +319,7 @@ bool AprsRx::update(const int16_t *samples, const size_t len)
     if (samples == nullptr)
         return false;
 
-    for (size_t i = 0; i < len; i++)
-    {
+    for (size_t i = 0; i < len; i++) {
         if (demodulator.sample(samples[i]) == false)
             continue;
 

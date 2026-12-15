@@ -35,31 +35,30 @@ static constexpr int32_t MAX_LONGITUDE = 180000000;
  * @return number of characters written, zero on error.
  */
 static size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
-                   const unsigned degDigits)
+                          const unsigned degDigits)
 {
-    const uint32_t absCoord = (coord < 0)
-                                ? (0U - static_cast< uint32_t >(coord))
-                                : static_cast< uint32_t >(coord);
+    const uint32_t absCoord = (coord < 0) ?
+                                  (0U - static_cast<uint32_t>(coord)) :
+                                  static_cast<uint32_t>(coord);
     uint32_t deg = absCoord / 1000000U;
     uint32_t rem = absCoord % 1000000U;
 
     /* Minutes in hundredths, rounded to nearest. */
     uint32_t min100 = (rem * 6U + 500U) / 1000U;
 
-    if (min100 >= 6000U)
-    {
+    if (min100 >= 6000U) {
         deg += 1;
         min100 -= 6000U;
     }
 
-    int ret = sniprintf(out, outSize, "%0*lu%02lu.%02lu", (int) degDigits,
-                       (unsigned long) deg, (unsigned long) (min100 / 100U),
-                       (unsigned long) (min100 % 100U));
+    int ret = sniprintf(out, outSize, "%0*lu%02lu.%02lu", (int)degDigits,
+                        (unsigned long)deg, (unsigned long)(min100 / 100U),
+                        (unsigned long)(min100 % 100U));
 
-    if ((ret < 0) || (static_cast< size_t >(ret) >= outSize))
+    if ((ret < 0) || (static_cast<size_t>(ret) >= outSize))
         return 0;
 
-    return static_cast< size_t >(ret);
+    return static_cast<size_t>(ret);
 }
 
 /**
@@ -71,8 +70,7 @@ static size_t formatCoord(char *out, const size_t outSize, const int32_t coord,
  */
 static bool addPath(Ax25Frame &frame, const uint8_t path)
 {
-    switch(path)
-    {
+    switch (path) {
         case APRS_PATH_DIRECT:
             return true;
 
@@ -90,8 +88,7 @@ static bool addPath(Ax25Frame &frame, const uint8_t path)
 }
 
 bool buildStatusBeacon(Ax25Frame &frame, const char *callsign,
-                       const uint8_t ssid, const char *text,
-                       const uint8_t path)
+                       const uint8_t ssid, const char *text, const uint8_t path)
 {
     if ((callsign == nullptr) || (text == nullptr))
         return false;
@@ -128,8 +125,8 @@ bool buildPositionBeacon(Ax25Frame &frame, const char *callsign,
     if (strlen(comment) > MAX_STATUS_TEXT)
         return false;
 
-    if ((latitude < -MAX_LATITUDE) || (latitude > MAX_LATITUDE) ||
-        (longitude < -MAX_LONGITUDE) || (longitude > MAX_LONGITUDE))
+    if ((latitude < -MAX_LATITUDE) || (latitude > MAX_LATITUDE)
+        || (longitude < -MAX_LONGITUDE) || (longitude > MAX_LONGITUDE))
         return false;
 
     frame.reset();
@@ -146,14 +143,14 @@ bool buildPositionBeacon(Ax25Frame &frame, const char *callsign,
     char lat[12];
     char lon[12];
 
-    if ((formatCoord(lat, sizeof(lat), latitude, 2) == 0) ||
-        (formatCoord(lon, sizeof(lon), longitude, 3) == 0))
+    if ((formatCoord(lat, sizeof(lat), latitude, 2) == 0)
+        || (formatCoord(lon, sizeof(lon), longitude, 3) == 0))
         return false;
 
     char info[MAX_STATUS_TEXT + 32];
     sniprintf(info, sizeof(info), "!%s%c/%s%c>%s", lat,
-             (latitude < 0) ? 'S' : 'N', lon, (longitude < 0) ? 'W' : 'E',
-             comment);
+              (latitude < 0) ? 'S' : 'N', lon, (longitude < 0) ? 'W' : 'E',
+              comment);
 
     return frame.setInfo(info);
 }
@@ -179,8 +176,6 @@ extern "C" void aprs_requestBeacon(void)
     aprs::requestBeacon();
 }
 
-extern "C" const uint8_t
-aprs_beacon_intervals[APRS_BEACON_INTERVAL_COUNT] =
-{
+extern "C" const uint8_t aprs_beacon_intervals[APRS_BEACON_INTERVAL_COUNT] = {
     0, 1, 2, 5, 10, 30
 };

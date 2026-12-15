@@ -31,8 +31,6 @@
 #include "protocols/DMR/DMRShortLC.h"
 #include "protocols/DMR/Hamming.h"
 
-
-
 static void DMRShortLC_decodeExtractBinary(const unsigned char *in);
 static bool DMRShortLC_decodeErrorCheck(void);
 static void DMRShortLC_decodeDeInterleave(void);
@@ -100,8 +98,7 @@ static void DMRShortLC_decodeDeInterleave(void)
     for (unsigned int i = 0U; i < 68U; i++)
         DMRShortLC_deInterData[i] = false;
 
-    for (unsigned int a = 0U; a < 67U; a++)
-    {
+    for (unsigned int a = 0U; a < 67U; a++) {
         // Calculate the interleave sequence
         unsigned int interleaveSequence = (a * 4U) % 67U;
         // Shuffle the data
@@ -121,11 +118,10 @@ static bool DMRShortLC_decodeErrorCheck(void)
     Hamming_decode17123(DMRShortLC_deInterData + 34U);
 
     // Run through each of the 17 columns
-    for (unsigned int c = 0U; c < 17U; c++)
-    {
-        bool bit = DMRShortLC_deInterData[c + 0U] ^
-                   DMRShortLC_deInterData[c + 17U] ^
-                   DMRShortLC_deInterData[c + 34U];
+    for (unsigned int c = 0U; c < 17U; c++) {
+        bool bit = DMRShortLC_deInterData[c + 0U]
+                 ^ DMRShortLC_deInterData[c + 17U]
+                 ^ DMRShortLC_deInterData[c + 34U];
         if (bit != DMRShortLC_deInterData[c + 51U])
             return false;
     }
@@ -151,8 +147,8 @@ static void DMRShortLC_decodeExtractData(unsigned char *data)
     for (unsigned int a = 34U; a < 46U; a++, pos++)
         bData[pos] = DMRShortLC_deInterData[a];
 
-    dmrUtils_bitsToByteBE(bData + 0U,  &data[0U]);
-    dmrUtils_bitsToByteBE(bData + 8U,  &data[1U]);
+    dmrUtils_bitsToByteBE(bData + 0U, &data[0U]);
+    dmrUtils_bitsToByteBE(bData + 8U, &data[1U]);
     dmrUtils_bitsToByteBE(bData + 16U, &data[2U]);
     dmrUtils_bitsToByteBE(bData + 24U, &data[3U]);
     dmrUtils_bitsToByteBE(bData + 32U, &data[4U]);
@@ -193,10 +189,9 @@ static void DMRShortLC_encodeErrorCheck(void)
 
     // Run through each of the 17 columns
     for (unsigned int c = 0U; c < 17U; c++)
-        DMRShortLC_deInterData[c + 51U] =
-            DMRShortLC_deInterData[c + 0U] ^
-            DMRShortLC_deInterData[c + 17U] ^
-            DMRShortLC_deInterData[c + 34U];
+        DMRShortLC_deInterData[c + 51U] = DMRShortLC_deInterData[c + 0U]
+                                        ^ DMRShortLC_deInterData[c + 17U]
+                                        ^ DMRShortLC_deInterData[c + 34U];
 }
 
 // Interleave the raw data
@@ -205,8 +200,7 @@ static void DMRShortLC_encodeInterleave(void)
     for (unsigned int i = 0U; i < 72U; i++)
         DMRShortLC_rawData[i] = false;
 
-    for (unsigned int a = 0U; a < 67U; a++)
-    {
+    for (unsigned int a = 0U; a < 67U; a++) {
         // Calculate the interleave sequence
         unsigned int interleaveSequence = (a * 4U) % 67U;
         // Unshuffle the data
@@ -216,10 +210,10 @@ static void DMRShortLC_encodeInterleave(void)
     DMRShortLC_rawData[67U] = DMRShortLC_deInterData[67U];
 }
 
-static void DMRShortLC_encodeExtractBinary(unsigned char* data)
+static void DMRShortLC_encodeExtractBinary(unsigned char *data)
 {
-    dmrUtils_bitsToByteBE(DMRShortLC_rawData + 0U,  &data[0U]);
-    dmrUtils_bitsToByteBE(DMRShortLC_rawData + 8U,  &data[1U]);
+    dmrUtils_bitsToByteBE(DMRShortLC_rawData + 0U, &data[0U]);
+    dmrUtils_bitsToByteBE(DMRShortLC_rawData + 8U, &data[1U]);
     dmrUtils_bitsToByteBE(DMRShortLC_rawData + 16U, &data[2U]);
     dmrUtils_bitsToByteBE(DMRShortLC_rawData + 24U, &data[3U]);
     dmrUtils_bitsToByteBE(DMRShortLC_rawData + 32U, &data[4U]);

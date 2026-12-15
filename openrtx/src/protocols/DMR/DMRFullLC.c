@@ -31,7 +31,6 @@
 #include "protocols/DMR/DMRFullLC.h"
 #include "protocols/DMR/RS129.h"
 
-
 bool DMRFullLC_decode(const unsigned char *data, unsigned char type,
                       struct DMRLC *lc)
 {
@@ -40,30 +39,28 @@ bool DMRFullLC_decode(const unsigned char *data, unsigned char type,
     BPTC19696_init();
     BPTC19696_decode(data, lc->rawData);
 
-    switch (type)
-    {
+    switch (type) {
         case DT_VOICE_LC_HEADER:
-            lc->rawData[9U]  ^= VOICE_LC_HEADER_CRC_MASK[0U];
+            lc->rawData[9U] ^= VOICE_LC_HEADER_CRC_MASK[0U];
             lc->rawData[10U] ^= VOICE_LC_HEADER_CRC_MASK[1U];
             lc->rawData[11U] ^= VOICE_LC_HEADER_CRC_MASK[2U];
             break;
 
         case DT_TERMINATOR_WITH_LC:
-            lc->rawData[9U]  ^= TERMINATOR_WITH_LC_CRC_MASK[0U];
+            lc->rawData[9U] ^= TERMINATOR_WITH_LC_CRC_MASK[0U];
             lc->rawData[10U] ^= TERMINATOR_WITH_LC_CRC_MASK[1U];
             lc->rawData[11U] ^= TERMINATOR_WITH_LC_CRC_MASK[2U];
             break;
 
         default:
-            return false;// unsupported frame type
+            return false; // unsupported frame type
     }
 
-    if (!RS129_check(lc->rawData))
-    {
+    if (!RS129_check(lc->rawData)) {
         return false;
     }
 
-    DMRLCfromBytes(lc->rawData, lc);//
+    DMRLCfromBytes(lc->rawData, lc); //
 
     return true;
 }
@@ -77,16 +74,15 @@ bool DMRFullLC_encode(struct DMRLC *lc, unsigned char *data, unsigned char type)
     unsigned char parity[4U];
     RS129_encode(lcData, 9U, parity);
 
-    switch (type)
-    {
+    switch (type) {
         case DT_VOICE_LC_HEADER:
-            lcData[9U]  = parity[2U] ^ VOICE_LC_HEADER_CRC_MASK[0U];
+            lcData[9U] = parity[2U] ^ VOICE_LC_HEADER_CRC_MASK[0U];
             lcData[10U] = parity[1U] ^ VOICE_LC_HEADER_CRC_MASK[1U];
             lcData[11U] = parity[0U] ^ VOICE_LC_HEADER_CRC_MASK[2U];
             break;
 
         case DT_TERMINATOR_WITH_LC:
-            lcData[9U]  = parity[2U] ^ TERMINATOR_WITH_LC_CRC_MASK[0U];
+            lcData[9U] = parity[2U] ^ TERMINATOR_WITH_LC_CRC_MASK[0U];
             lcData[10U] = parity[1U] ^ TERMINATOR_WITH_LC_CRC_MASK[1U];
             lcData[11U] = parity[0U] ^ TERMINATOR_WITH_LC_CRC_MASK[2U];
             break;
@@ -96,7 +92,7 @@ bool DMRFullLC_encode(struct DMRLC *lc, unsigned char *data, unsigned char type)
     }
 
     BPTC19696_init();
-    BPTC19696_encode(lcData,data);
+    BPTC19696_encode(lcData, data);
 
     return true;
 }

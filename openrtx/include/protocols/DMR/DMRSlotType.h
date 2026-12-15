@@ -52,8 +52,7 @@ void DMRSlotType_decode(const uint8_t *frame, uint32_t *colorCode,
  * @param dataType: four-bit data type.
  * @param frame: 33-byte burst destination.
  */
-void DMRSlotType_encode(uint32_t colorCode, uint32_t dataType,
-                        uint8_t *frame);
+void DMRSlotType_encode(uint32_t colorCode, uint32_t dataType, uint8_t *frame);
 
 #ifdef __cplusplus
 }

@@ -30,15 +30,15 @@
 static bool BPTC19696_rawData[196];
 static bool BPTC19696_deInterData[196];
 
-static void BPTC19696_decodeExtractBinary(const unsigned char* in);
+static void BPTC19696_decodeExtractBinary(const unsigned char *in);
 static void BPTC19696_decodeErrorCheck(void);
 static void BPTC19696_decodeDeInterleave(void);
-static void BPTC19696_decodeExtractData(unsigned char* data);
+static void BPTC19696_decodeExtractData(unsigned char *data);
 
-static void BPTC19696_encodeExtractData(const unsigned char* in);
+static void BPTC19696_encodeExtractData(const unsigned char *in);
 static void BPTC19696_encodeInterleave(void);
 static void BPTC19696_encodeErrorCheck(void);
-static void BPTC19696_encodeExtractBinary(unsigned char* data);
+static void BPTC19696_encodeExtractBinary(unsigned char *data);
 
 void BPTC19696_init(void)
 {
@@ -47,7 +47,7 @@ void BPTC19696_init(void)
 }
 
 // The main decode function
-void BPTC19696_decode(const unsigned char* in, unsigned char* out)
+void BPTC19696_decode(const unsigned char *in, unsigned char *out)
 {
     //  Get the raw binary
     BPTC19696_decodeExtractBinary(in);
@@ -63,7 +63,7 @@ void BPTC19696_decode(const unsigned char* in, unsigned char* out)
 }
 
 // The main encode function
-void BPTC19696_encode(const unsigned char* in, unsigned char* out)
+void BPTC19696_encode(const unsigned char *in, unsigned char *out)
 {
     // Extract Data
     BPTC19696_encodeExtractData(in);
@@ -78,19 +78,19 @@ void BPTC19696_encode(const unsigned char* in, unsigned char* out)
     BPTC19696_encodeExtractBinary(out);
 }
 
-static void BPTC19696_decodeExtractBinary(const unsigned char* in)
+static void BPTC19696_decodeExtractBinary(const unsigned char *in)
 {
     // First block
-    dmrUtils_byteToBitsBE(in[0U],  BPTC19696_rawData + 0U);
-    dmrUtils_byteToBitsBE(in[1U],  BPTC19696_rawData + 8U);
-    dmrUtils_byteToBitsBE(in[2U],  BPTC19696_rawData + 16U);
-    dmrUtils_byteToBitsBE(in[3U],  BPTC19696_rawData + 24U);
-    dmrUtils_byteToBitsBE(in[4U],  BPTC19696_rawData + 32U);
-    dmrUtils_byteToBitsBE(in[5U],  BPTC19696_rawData + 40U);
-    dmrUtils_byteToBitsBE(in[6U],  BPTC19696_rawData + 48U);
-    dmrUtils_byteToBitsBE(in[7U],  BPTC19696_rawData + 56U);
-    dmrUtils_byteToBitsBE(in[8U],  BPTC19696_rawData + 64U);
-    dmrUtils_byteToBitsBE(in[9U],  BPTC19696_rawData + 72U);
+    dmrUtils_byteToBitsBE(in[0U], BPTC19696_rawData + 0U);
+    dmrUtils_byteToBitsBE(in[1U], BPTC19696_rawData + 8U);
+    dmrUtils_byteToBitsBE(in[2U], BPTC19696_rawData + 16U);
+    dmrUtils_byteToBitsBE(in[3U], BPTC19696_rawData + 24U);
+    dmrUtils_byteToBitsBE(in[4U], BPTC19696_rawData + 32U);
+    dmrUtils_byteToBitsBE(in[5U], BPTC19696_rawData + 40U);
+    dmrUtils_byteToBitsBE(in[6U], BPTC19696_rawData + 48U);
+    dmrUtils_byteToBitsBE(in[7U], BPTC19696_rawData + 56U);
+    dmrUtils_byteToBitsBE(in[8U], BPTC19696_rawData + 64U);
+    dmrUtils_byteToBitsBE(in[9U], BPTC19696_rawData + 72U);
     dmrUtils_byteToBitsBE(in[10U], BPTC19696_rawData + 80U);
     dmrUtils_byteToBitsBE(in[11U], BPTC19696_rawData + 88U);
     dmrUtils_byteToBitsBE(in[12U], BPTC19696_rawData + 96U);
@@ -119,14 +119,12 @@ static void BPTC19696_decodeExtractBinary(const unsigned char* in)
 // Deinterleave the raw data
 static void BPTC19696_decodeDeInterleave(void)
 {
-    for (unsigned int i = 0U; i < 196U; i++)
-    {
+    for (unsigned int i = 0U; i < 196U; i++) {
         BPTC19696_deInterData[i] = false;
     }
 
     // The first bit is R(3) which is not used so can be ignored
-    for (unsigned int a = 0U; a < 196U; a++)
-    {
+    for (unsigned int a = 0U; a < 196U; a++) {
         // Calculate the interleave sequence
         unsigned int interleaveSequence = (a * 181U) % 196U;
         // Shuffle the data
@@ -145,20 +143,16 @@ static void BPTC19696_decodeErrorCheck(void)
 
         // Run through each of the 15 columns
         bool col[13U];
-        for (unsigned int c = 0U; c < 15U; c++)
-        {
+        for (unsigned int c = 0U; c < 15U; c++) {
             unsigned int pos = c + 1U;
-            for (unsigned int a = 0U; a < 13U; a++)
-            {
+            for (unsigned int a = 0U; a < 13U; a++) {
                 col[a] = BPTC19696_deInterData[pos];
                 pos = pos + 15U;
             }
 
-            if (Hamming_decode1393(col))
-            {
+            if (Hamming_decode1393(col)) {
                 unsigned int pos = c + 1U;
-                for (unsigned int a = 0U; a < 13U; a++)
-                {
+                for (unsigned int a = 0U; a < 13U; a++) {
                     BPTC19696_deInterData[pos] = col[a];
                     pos = pos + 15U;
                 }
@@ -168,8 +162,7 @@ static void BPTC19696_decodeErrorCheck(void)
         }
 
         // Run through each of the 9 rows containing data
-        for (unsigned int r = 0U; r < 9U; r++)
-        {
+        for (unsigned int r = 0U; r < 9U; r++) {
             unsigned int pos = (r * 15U) + 1U;
             if (Hamming_decode15113_2(BPTC19696_deInterData + pos))
                 fixing = true;
@@ -180,57 +173,48 @@ static void BPTC19696_decodeErrorCheck(void)
 }
 
 // Extract the 96 bits of payload
-static void BPTC19696_decodeExtractData(unsigned char* data)
+static void BPTC19696_decodeExtractData(unsigned char *data)
 {
     bool bData[96U];
     unsigned int pos = 0U;
 
-    for (unsigned int a = 4U; a <= 11U; a++, pos++)
-    {
+    for (unsigned int a = 4U; a <= 11U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
-    for (unsigned int a = 16U; a <= 26U; a++, pos++)
-    {
-        bData[pos] = BPTC19696_deInterData[a];
-    }
-
-    for (unsigned int a = 31U; a <= 41U; a++, pos++)
-    {
+    for (unsigned int a = 16U; a <= 26U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 46U; a <= 56U; a++, pos++)
-    {
+    for (unsigned int a = 31U; a <= 41U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 61U; a <= 71U; a++, pos++)
-    {
+    for (unsigned int a = 46U; a <= 56U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 76U; a <= 86U; a++, pos++)
-    {
+    for (unsigned int a = 61U; a <= 71U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 91U; a <= 101U; a++, pos++)
-    {
+    for (unsigned int a = 76U; a <= 86U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 106U; a <= 116U; a++, pos++)
-    {
+    for (unsigned int a = 91U; a <= 101U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    for (unsigned int a = 121U; a <= 131U; a++, pos++)
-    {
+    for (unsigned int a = 106U; a <= 116U; a++, pos++) {
         bData[pos] = BPTC19696_deInterData[a];
     }
 
-    dmrUtils_bitsToByteBE(bData + 0U,  &data[0U]);
-    dmrUtils_bitsToByteBE(bData + 8U,  &data[1U]);
+    for (unsigned int a = 121U; a <= 131U; a++, pos++) {
+        bData[pos] = BPTC19696_deInterData[a];
+    }
+
+    dmrUtils_bitsToByteBE(bData + 0U, &data[0U]);
+    dmrUtils_bitsToByteBE(bData + 8U, &data[1U]);
     dmrUtils_bitsToByteBE(bData + 16U, &data[2U]);
     dmrUtils_bitsToByteBE(bData + 24U, &data[3U]);
     dmrUtils_bitsToByteBE(bData + 32U, &data[4U]);
@@ -244,19 +228,19 @@ static void BPTC19696_decodeExtractData(unsigned char* data)
 }
 
 // Extract the 96 bits of payload
-static void BPTC19696_encodeExtractData(const unsigned char* in)
+static void BPTC19696_encodeExtractData(const unsigned char *in)
 {
     bool bData[96U];
-    dmrUtils_byteToBitsBE(in[0U],  bData + 0U);
-    dmrUtils_byteToBitsBE(in[1U],  bData + 8U);
-    dmrUtils_byteToBitsBE(in[2U],  bData + 16U);
-    dmrUtils_byteToBitsBE(in[3U],  bData + 24U);
-    dmrUtils_byteToBitsBE(in[4U],  bData + 32U);
-    dmrUtils_byteToBitsBE(in[5U],  bData + 40U);
-    dmrUtils_byteToBitsBE(in[6U],  bData + 48U);
-    dmrUtils_byteToBitsBE(in[7U],  bData + 56U);
-    dmrUtils_byteToBitsBE(in[8U],  bData + 64U);
-    dmrUtils_byteToBitsBE(in[9U],  bData + 72U);
+    dmrUtils_byteToBitsBE(in[0U], bData + 0U);
+    dmrUtils_byteToBitsBE(in[1U], bData + 8U);
+    dmrUtils_byteToBitsBE(in[2U], bData + 16U);
+    dmrUtils_byteToBitsBE(in[3U], bData + 24U);
+    dmrUtils_byteToBitsBE(in[4U], bData + 32U);
+    dmrUtils_byteToBitsBE(in[5U], bData + 40U);
+    dmrUtils_byteToBitsBE(in[6U], bData + 48U);
+    dmrUtils_byteToBitsBE(in[7U], bData + 56U);
+    dmrUtils_byteToBitsBE(in[8U], bData + 64U);
+    dmrUtils_byteToBitsBE(in[9U], bData + 72U);
     dmrUtils_byteToBitsBE(in[10U], bData + 80U);
     dmrUtils_byteToBitsBE(in[11U], bData + 88U);
 
@@ -296,21 +280,17 @@ static void BPTC19696_encodeExtractData(const unsigned char* in)
 // Hamming (13,9,3) code
 static void BPTC19696_encodeErrorCheck(void)
 {
-
     // Run through each of the 9 rows containing data
-    for (unsigned int r = 0U; r < 9U; r++)
-    {
+    for (unsigned int r = 0U; r < 9U; r++) {
         unsigned int pos = (r * 15U) + 1U;
         Hamming_encode15113_2(BPTC19696_deInterData + pos);
     }
 
     // Run through each of the 15 columns
     bool col[13U];
-    for (unsigned int c = 0U; c < 15U; c++)
-    {
+    for (unsigned int c = 0U; c < 15U; c++) {
         unsigned int pos = c + 1U;
-        for (unsigned int a = 0U; a < 13U; a++)
-        {
+        for (unsigned int a = 0U; a < 13U; a++) {
             col[a] = BPTC19696_deInterData[pos];
             pos = pos + 15U;
         }
@@ -318,8 +298,7 @@ static void BPTC19696_encodeErrorCheck(void)
         Hamming_encode1393(col);
 
         pos = c + 1U;
-        for (unsigned int a = 0U; a < 13U; a++)
-        {
+        for (unsigned int a = 0U; a < 13U; a++) {
             BPTC19696_deInterData[pos] = col[a];
             pos = pos + 15U;
         }
@@ -333,8 +312,7 @@ static void BPTC19696_encodeInterleave(void)
         BPTC19696_rawData[i] = false;
 
     // The first bit is R(3) which is not used so can be ignored
-    for (unsigned int a = 0U; a < 196U; a++)
-    {
+    for (unsigned int a = 0U; a < 196U; a++) {
         // Calculate the interleave sequence
         unsigned int interleaveSequence = (a * 181U) % 196U;
         // Unshuffle the data
@@ -342,11 +320,11 @@ static void BPTC19696_encodeInterleave(void)
     }
 }
 
-static void BPTC19696_encodeExtractBinary(unsigned char* data)
+static void BPTC19696_encodeExtractBinary(unsigned char *data)
 {
     // First block
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 0U,  &data[0U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 8U,  &data[1U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 0U, &data[0U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 8U, &data[1U]);
     dmrUtils_bitsToByteBE(BPTC19696_rawData + 16U, &data[2U]);
     dmrUtils_bitsToByteBE(BPTC19696_rawData + 24U, &data[3U]);
     dmrUtils_bitsToByteBE(BPTC19696_rawData + 32U, &data[4U]);
@@ -365,16 +343,16 @@ static void BPTC19696_encodeExtractBinary(unsigned char* data)
     data[20U] = (data[20U] & 0xFCU) | ((byteData >> 4) & 0x03U);
 
     // Second block
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 100U,  &data[21U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 108U,  &data[22U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 116U,  &data[23U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 124U,  &data[24U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 132U,  &data[25U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 140U,  &data[26U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 148U,  &data[27U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 156U,  &data[28U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 164U,  &data[29U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 172U,  &data[30U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 180U,  &data[31U]);
-    dmrUtils_bitsToByteBE(BPTC19696_rawData + 188U,  &data[32U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 100U, &data[21U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 108U, &data[22U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 116U, &data[23U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 124U, &data[24U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 132U, &data[25U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 140U, &data[26U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 148U, &data[27U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 156U, &data[28U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 164U, &data[29U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 172U, &data[30U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 180U, &data[31U]);
+    dmrUtils_bitsToByteBE(BPTC19696_rawData + 188U, &data[32U]);
 }

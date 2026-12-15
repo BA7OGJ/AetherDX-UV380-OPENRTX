@@ -36,23 +36,20 @@ uint8_t getBit(const uint8_t *bits, const size_t position)
  * @param maxBytes: capacity of the destination buffer.
  * @return number of decoded bytes, zero on error.
  */
-size_t hdlcDecode(const uint8_t *bits, const size_t totalBits,
-                  uint8_t *out, const size_t maxBytes)
+size_t hdlcDecode(const uint8_t *bits, const size_t totalBits, uint8_t *out,
+                  const size_t maxBytes)
 {
-    size_t  position = 8;   /* Skip the opening flag. */
-    size_t  ones     = 0;
-    size_t  outLen   = 0;
-    size_t  bitCount = 0;
-    uint8_t current  = 0;
+    size_t position = 8; /* Skip the opening flag. */
+    size_t ones = 0;
+    size_t outLen = 0;
+    size_t bitCount = 0;
+    uint8_t current = 0;
 
-    while (position < totalBits)
-    {
+    while (position < totalBits) {
         const uint8_t bit = getBit(bits, position++);
 
-        if (ones == 5)
-        {
-            if (bit == 0)
-            {
+        if (ones == 5) {
+            if (bit == 0) {
                 /* Stuffed bit, discard it and keep decoding. */
                 ones = 0;
                 continue;
@@ -69,13 +66,12 @@ size_t hdlcDecode(const uint8_t *bits, const size_t totalBits,
 
         current |= static_cast<uint8_t>(bit << bitCount);
 
-        if (++bitCount == 8)
-        {
+        if (++bitCount == 8) {
             if (outLen >= maxBytes)
                 return 0;
 
             out[outLen++] = current;
-            current  = 0;
+            current = 0;
             bitCount = 0;
         }
     }
@@ -89,10 +85,9 @@ size_t hdlcDecode(const uint8_t *bits, const size_t totalBits,
 size_t countZeroCrossings(const uint8_t *samples, const size_t length)
 {
     size_t crossings = 0;
-    bool   above     = samples[0] >= aprs::Afsk1200::MID_SAMPLE;
+    bool above = samples[0] >= aprs::Afsk1200::MID_SAMPLE;
 
-    for (size_t i = 1; i < length; i++)
-    {
+    for (size_t i = 1; i < length; i++) {
         const bool nowAbove = samples[i] >= aprs::Afsk1200::MID_SAMPLE;
 
         if (nowAbove != above)
@@ -134,9 +129,9 @@ void requireBeaconFrame(aprs::Ax25Frame &frame, const char *info)
     REQUIRE(decoded[6] == 0x60);
 
     /* source BA7OGJ, SSID 9 */
-    REQUIRE(decoded[7]  == static_cast<uint8_t>('B' << 1));
-    REQUIRE(decoded[8]  == static_cast<uint8_t>('A' << 1));
-    REQUIRE(decoded[9]  == static_cast<uint8_t>('7' << 1));
+    REQUIRE(decoded[7] == static_cast<uint8_t>('B' << 1));
+    REQUIRE(decoded[8] == static_cast<uint8_t>('A' << 1));
+    REQUIRE(decoded[9] == static_cast<uint8_t>('7' << 1));
     REQUIRE(decoded[10] == static_cast<uint8_t>('O' << 1));
     REQUIRE(decoded[11] == static_cast<uint8_t>('G' << 1));
     REQUIRE(decoded[12] == static_cast<uint8_t>('J' << 1));
@@ -181,9 +176,9 @@ TEST_CASE("APRS status beacon carries callsign, SSID and text", "[aprs]")
 
     /* source callsign BA7OGJ with SSID 9, extension bit on the last address */
     REQUIRE(decodedLen > 16);
-    REQUIRE(decoded[7]  == static_cast<uint8_t>('B' << 1));
-    REQUIRE(decoded[8]  == static_cast<uint8_t>('A' << 1));
-    REQUIRE(decoded[9]  == static_cast<uint8_t>('7' << 1));
+    REQUIRE(decoded[7] == static_cast<uint8_t>('B' << 1));
+    REQUIRE(decoded[8] == static_cast<uint8_t>('A' << 1));
+    REQUIRE(decoded[9] == static_cast<uint8_t>('7' << 1));
     REQUIRE(decoded[10] == static_cast<uint8_t>('O' << 1));
     REQUIRE(decoded[11] == static_cast<uint8_t>('G' << 1));
     REQUIRE(decoded[12] == static_cast<uint8_t>('J' << 1));
@@ -228,8 +223,8 @@ TEST_CASE("APRS position beacon encodes coordinates and comment", "[aprs]")
 {
     aprs::Ax25Frame frame;
 
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      39912345, 116397128, "hello"));
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 39912345, 116397128,
+                                      "hello"));
     requireBeaconFrame(frame, "!3954.74N/11623.83E>hello");
 }
 
@@ -238,8 +233,8 @@ TEST_CASE("APRS position beacon encodes southern and western coordinates",
 {
     aprs::Ax25Frame frame;
 
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      -33512345, -7025128, "south"));
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, -33512345, -7025128,
+                                      "south"));
     requireBeaconFrame(frame, "!3330.74S/00701.51W>south");
 }
 
@@ -248,8 +243,8 @@ TEST_CASE("APRS position beacon rounds coordinates up to the next degree",
 {
     aprs::Ax25Frame frame;
 
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      39999999, 116999999, "carry"));
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 39999999, 116999999,
+                                      "carry"));
     requireBeaconFrame(frame, "!4000.00N/11700.00E>carry");
 }
 
@@ -261,30 +256,26 @@ TEST_CASE("APRS position beacon rejects oversized comment", "[aprs]")
     /* 61 characters, one more than the maximum allowed. */
     memset(comment, 'A', 61);
     comment[61] = '\0';
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      39912345, 116397128,
-                                      comment) == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 39912345, 116397128,
+                                      comment)
+            == false);
 
     /* 60 characters are accepted. */
     comment[60] = '\0';
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      39912345, 116397128, comment));
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 39912345, 116397128,
+                                      comment));
 }
 
-TEST_CASE("APRS position beacon rejects empty and invalid callsigns",
-          "[aprs]")
+TEST_CASE("APRS position beacon rejects empty and invalid callsigns", "[aprs]")
 {
     aprs::Ax25Frame frame;
 
-    REQUIRE(aprs::buildPositionBeacon(frame, nullptr, 9, 0, 0, "x") ==
-            false);
+    REQUIRE(aprs::buildPositionBeacon(frame, nullptr, 9, 0, 0, "x") == false);
     REQUIRE(aprs::buildPositionBeacon(frame, "", 9, 0, 0, "x") == false);
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJX", 9, 0, 0, "x") ==
-            false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJX", 9, 0, 0, "x") == false);
 
     /* SSID out of range is rejected by the AX.25 address encoder. */
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 16, 0, 0, "x") ==
-            false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 16, 0, 0, "x") == false);
 
     /* A valid call still succeeds after the rejected attempts. */
     REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 0, 0, "x"));
@@ -295,18 +286,18 @@ TEST_CASE("APRS position beacon rejects out-of-range coordinates", "[aprs]")
 {
     aprs::Ax25Frame frame;
 
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      90000001, 0, "x") == false);
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      -90000001, 0, "x") == false);
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      0, 180000001, "x") == false);
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      0, -180000001, "x") == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 90000001, 0, "x")
+            == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, -90000001, 0, "x")
+            == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 0, 180000001, "x")
+            == false);
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 0, -180000001, "x")
+            == false);
 
     /* The coordinate limits themselves are valid. */
-    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9,
-                                      90000000, -180000000, "edge"));
+    REQUIRE(aprs::buildPositionBeacon(frame, "BA7OGJ", 9, 90000000, -180000000,
+                                      "edge"));
 }
 
 TEST_CASE("AX.25 frame check sequence matches the CRC-16/X.25 check value",
@@ -343,9 +334,9 @@ TEST_CASE("AX.25 UI frame is laid out as expected", "[aprs][ax25]")
     REQUIRE(decoded[6] == 0x60);
 
     /* source "N0CALL", SSID 0, extension bit on the last byte */
-    REQUIRE(decoded[7]  == static_cast<uint8_t>('N' << 1));
-    REQUIRE(decoded[8]  == static_cast<uint8_t>('0' << 1));
-    REQUIRE(decoded[9]  == static_cast<uint8_t>('C' << 1));
+    REQUIRE(decoded[7] == static_cast<uint8_t>('N' << 1));
+    REQUIRE(decoded[8] == static_cast<uint8_t>('0' << 1));
+    REQUIRE(decoded[9] == static_cast<uint8_t>('C' << 1));
     REQUIRE(decoded[10] == static_cast<uint8_t>('A' << 1));
     REQUIRE(decoded[11] == static_cast<uint8_t>('L' << 1));
     REQUIRE(decoded[12] == static_cast<uint8_t>('L' << 1));
@@ -383,15 +374,11 @@ TEST_CASE("AX.25 bit stuffing prevents long runs of ones", "[aprs][ax25]")
     /* Between the flags no more than five consecutive ones may appear. */
     size_t ones = 0;
 
-    for (size_t i = 8; i < ((length * 8) - 8); i++)
-    {
-        if (getBit(bits, i) != 0)
-        {
+    for (size_t i = 8; i < ((length * 8) - 8); i++) {
+        if (getBit(bits, i) != 0) {
             ones++;
             REQUIRE(ones <= 5);
-        }
-        else
-        {
+        } else {
             ones = 0;
         }
     }
@@ -434,7 +421,7 @@ TEST_CASE("AFSK1200 transmits one second of mark tone", "[aprs][afsk]")
     modulator.start(bits, 1200);
 
     uint8_t samples[20480];
-    size_t  count = 0;
+    size_t count = 0;
 
     while (modulator.running() && (count < sizeof(samples)))
         samples[count++] = modulator.sample();
@@ -462,7 +449,7 @@ TEST_CASE("AFSK1200 encodes zero bits as tone transitions", "[aprs][afsk]")
     modulator.start(bits, 1000);
 
     uint8_t samples[20480];
-    size_t  count = 0;
+    size_t count = 0;
 
     while (modulator.running() && (count < sizeof(samples)))
         samples[count++] = modulator.sample();

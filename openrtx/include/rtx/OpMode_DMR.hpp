@@ -111,11 +111,11 @@ private:
     // Number of 30 ms update steps between engine start retries.
     static constexpr uint8_t ENGINE_RETRY_STEPS = 33;
 
-    bool engineStarted;              ///< Engine start succeeded.
-    bool startRx;                    ///< Enter RX on the next update.
-    uint8_t startRetryTimer;         ///< Update steps before retrying start.
-    struct dmrEngineConfig config;   ///< Configuration passed to the engine.
-    std::atomic<bool> squelchOpen;   ///< RX squelch state for other threads.
+    bool engineStarted;            ///< Engine start succeeded.
+    bool startRx;                  ///< Enter RX on the next update.
+    uint8_t startRetryTimer;       ///< Update steps before retrying start.
+    struct dmrEngineConfig config; ///< Configuration passed to the engine.
+    std::atomic<bool> squelchOpen; ///< RX squelch state for other threads.
 };
 
 #endif /* OPMODE_DMR_H */

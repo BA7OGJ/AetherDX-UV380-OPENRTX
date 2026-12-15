@@ -64,19 +64,19 @@
 
 constexpr uint32_t ALL_CALL_ID = 0xFFFFFFU;
 
-constexpr uint8_t LC_GROUP_FLAG   = 0x00U;
+constexpr uint8_t LC_GROUP_FLAG = 0x00U;
 constexpr uint8_t LC_PRIVATE_FLAG = 0x03U;
 
 constexpr uint8_t SYNC_CLASS_DATA = 0x02U;
 
-constexpr uint8_t REG41_RX_NEXT   = 0x50U; ///< Receive during next timeslot.
+constexpr uint8_t REG41_RX_NEXT = 0x50U;   ///< Receive during next timeslot.
 constexpr uint8_t REG41_IDLE_NEXT = 0x00U; ///< No RX/TX during next timeslot.
-constexpr uint8_t REG40_DMR_RX    = 0xC3U; ///< DMR RX enable, passive timing.
+constexpr uint8_t REG40_DMR_RX = 0xC3U;    ///< DMR RX enable, passive timing.
 
-constexpr uint8_t TS_STABLE_THRESHOLD  = 4U;
+constexpr uint8_t TS_STABLE_THRESHOLD = 4U;
 constexpr uint8_t TS_DISAGREE_THRESHOLD = 3U;
-constexpr uint8_t TS_IS_LOCKED         = 6U;
-constexpr uint32_t TS_END_TICK_TIMEOUT = 13U; ///< 13 timeslots, about 390 ms.
+constexpr uint8_t TS_IS_LOCKED = 6U;
+constexpr uint32_t TS_END_TICK_TIMEOUT = 13U;  ///< 13 timeslots, about 390 ms.
 constexpr uint32_t TS_IDLE_TICK_TIMEOUT = 20U; ///< 20 timeslots, about 600 ms.
 
 /*
@@ -97,20 +97,18 @@ constexpr uint8_t EXTI_PRIORITY = 5U;
 
 constexpr uint32_t C6000_EXTI_MASK = EXTI_IMR_MR0 | EXTI_IMR_MR1 | EXTI_IMR_MR2;
 
-constexpr uint32_t EVENT_TS    = 1U << 0;
-constexpr uint32_t EVENT_SYS   = 1U << 1;
+constexpr uint32_t EVENT_TS = 1U << 0;
+constexpr uint32_t EVENT_SYS = 1U << 1;
 constexpr uint32_t EVENT_RF_TX = 1U << 2;
 
-enum class SlotState : uint8_t
-{
-    IDLE   = 0, ///< Waiting for a valid frame to start reception.
-    RX_1   = 1, ///< Receive/track/arm next slot.
-    RX_2   = 2, ///< Arm the following receive slot.
-    RX_END = 3  ///< Terminator received, re-arm on the next timeslot.
+enum class SlotState : uint8_t {
+    IDLE = 0,  ///< Waiting for a valid frame to start reception.
+    RX_1 = 1,  ///< Receive/track/arm next slot.
+    RX_2 = 2,  ///< Arm the following receive slot.
+    RX_END = 3 ///< Terminator received, re-arm on the next timeslot.
 };
 
-struct DmrEngineState
-{
+struct DmrEngineState {
     dmrEngineStatus status;
     dmrEngineConfig config;
     pthread_mutex_t statusMutex;
@@ -144,12 +142,12 @@ struct DmrEngineState
 
     DmrEngineState() :
         status{}, config{}, workerThread{}, irqEvents(0), tsIrqTick(0),
-        sysIrqTick(0), rfTxIrqTick(0), slotState(SlotState::IDLE),
-        tickCount(0), lastActivityTickMs(0), lastValidFrameTickMs(0),
-        startResult(0), timeCode(-1), tsAgreed(0), tsDisagreed(0),
-        tsLockedTS(-1), workerCreated(false), startPending(false),
-        startComplete(false), running(false), recentValidFrame(false),
-        haveCach(false), lastCachColorCode(0), lastCachTimeSlot(0)
+        sysIrqTick(0), rfTxIrqTick(0), slotState(SlotState::IDLE), tickCount(0),
+        lastActivityTickMs(0), lastValidFrameTickMs(0), startResult(0),
+        timeCode(-1), tsAgreed(0), tsDisagreed(0), tsLockedTS(-1),
+        workerCreated(false), startPending(false), startComplete(false),
+        running(false), recentValidFrame(false), haveCach(false),
+        lastCachColorCode(0), lastCachTimeSlot(0)
     {
         memset(&status, 0, sizeof(status));
         memset(&config, 0, sizeof(config));
@@ -196,10 +194,10 @@ static void configureExti()
     gpio_setMode(C6000_SYS, INPUT);
     gpio_setMode(C6000_RF_TX, INPUT);
 
-    SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI1 |
-                           SYSCFG_EXTICR1_EXTI2);
-    SYSCFG->EXTICR[0] |= SYSCFG_EXTICR1_EXTI0_PC | SYSCFG_EXTICR1_EXTI1_PC |
-                         SYSCFG_EXTICR1_EXTI2_PC;
+    SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI1
+                           | SYSCFG_EXTICR1_EXTI2);
+    SYSCFG->EXTICR[0] |= SYSCFG_EXTICR1_EXTI0_PC | SYSCFG_EXTICR1_EXTI1_PC
+                       | SYSCFG_EXTICR1_EXTI2_PC;
 
     EXTI->RTSR &= ~C6000_EXTI_MASK;
     EXTI->FTSR |= C6000_EXTI_MASK;
@@ -226,12 +224,12 @@ static void enableExti()
 
 static void resetSlotTracking()
 {
-    engine.slotState      = SlotState::IDLE;
-    engine.timeCode       = -1;
-    engine.tsAgreed       = 0;
-    engine.tsDisagreed    = 0;
-    engine.tsLockedTS     = -1;
-    engine.tickCount      = 0;
+    engine.slotState = SlotState::IDLE;
+    engine.timeCode = -1;
+    engine.tsAgreed = 0;
+    engine.tsDisagreed = 0;
+    engine.tsLockedTS = -1;
+    engine.tickCount = 0;
 }
 
 static void rearmReceiver()
@@ -266,14 +264,13 @@ static void incrementSyncError(uint32_t now)
 
 static void publishCach(const HR_C6000::DmrCach &cach, uint32_t now)
 {
-    engine.haveCach         = true;
+    engine.haveCach = true;
     engine.lastCachColorCode = cach.colorCode;
-    engine.lastCachTimeSlot  = cach.timeSlot;
+    engine.lastCachTimeSlot = cach.timeSlot;
 
     pthread_mutex_lock(&engine.statusMutex);
-    if(engine.status.colorCode != cach.colorCode)
-    {
-        engine.status.colorCode   = cach.colorCode;
+    if (engine.status.colorCode != cach.colorCode) {
+        engine.status.colorCode = cach.colorCode;
         engine.status.lastUpdateMs = now;
     }
     pthread_mutex_unlock(&engine.statusMutex);
@@ -293,26 +290,26 @@ static void publishCach(const HR_C6000::DmrCach &cach, uint32_t now)
  */
 static void updateDerivedStatus(uint32_t now)
 {
-    bool slotLocked = ((engine.slotState == SlotState::RX_1) ||
-                       (engine.slotState == SlotState::RX_2)) &&
-                      (engine.tsLockedTS >= 0) &&
-                      (engine.tsAgreed == TS_IS_LOCKED);
-    bool recent = engine.recentValidFrame &&
-                  ((now - engine.lastValidFrameTickMs) <= SYNC_HOLD_MS);
+    bool slotLocked = ((engine.slotState == SlotState::RX_1)
+                       || (engine.slotState == SlotState::RX_2))
+                   && (engine.tsLockedTS >= 0)
+                   && (engine.tsAgreed == TS_IS_LOCKED);
+    bool recent = engine.recentValidFrame
+               && ((now - engine.lastValidFrameTickMs) <= SYNC_HOLD_MS);
     bool synced = slotLocked || recent;
 
     uint8_t timeSlot = 0;
-    if(engine.tsLockedTS >= 0)
+    if (engine.tsLockedTS >= 0)
         timeSlot = static_cast<uint8_t>(engine.tsLockedTS + 1);
-    else if(engine.haveCach)
+    else if (engine.haveCach)
         timeSlot = static_cast<uint8_t>(engine.lastCachTimeSlot + 1);
 
     pthread_mutex_lock(&engine.statusMutex);
-    bool changed = (engine.status.synced != synced) ||
-                   (engine.status.timeSlot != timeSlot);
-    engine.status.synced  = synced;
+    bool changed = (engine.status.synced != synced)
+                || (engine.status.timeSlot != timeSlot);
+    engine.status.synced = synced;
     engine.status.timeSlot = timeSlot;
-    if(changed)
+    if (changed)
         engine.status.lastUpdateMs = now;
     pthread_mutex_unlock(&engine.statusMutex);
 }
@@ -322,16 +319,15 @@ static void serviceTimeouts(uint32_t now)
     bool expire = false;
 
     pthread_mutex_lock(&engine.statusMutex);
-    if(engine.status.callActive &&
-       ((now - engine.lastActivityTickMs) > CALL_INACTIVITY_TIMEOUT_MS))
-    {
-        engine.status.callActive   = false;
+    if (engine.status.callActive
+        && ((now - engine.lastActivityTickMs) > CALL_INACTIVITY_TIMEOUT_MS)) {
+        engine.status.callActive = false;
         engine.status.lastUpdateMs = now;
         expire = true;
     }
     pthread_mutex_unlock(&engine.statusMutex);
 
-    if(expire)
+    if (expire)
         engine.lastActivityTickMs = now;
 }
 
@@ -339,7 +335,7 @@ static void decodeLc(uint32_t now)
 {
     uint8_t lc[HR_C6000::DMR_LC_SIZE];
 
-    if(C6000.readDmrLc(lc) != 0)
+    if (C6000.readDmrLc(lc) != 0)
         return;
 
     /*
@@ -348,32 +344,32 @@ static void decodeLc(uint32_t now)
      * OpenGD77 (TG_CALL_FLAG/PC_CALL_FLAG) so that embedded data and other
      * LC opcodes do not replace the last captured call.
      */
-    if((lc[0] != LC_GROUP_FLAG) && (lc[0] != LC_PRIVATE_FLAG))
+    if ((lc[0] != LC_GROUP_FLAG) && (lc[0] != LC_PRIVATE_FLAG))
         return;
 
     struct DMRLC parsed;
     DMRLCfromBytes(lc, &parsed);
 
-    if((parsed.srcId == 0U) || (parsed.dstId == 0U))
+    if ((parsed.srcId == 0U) || (parsed.dstId == 0U))
         return;
 
     uint8_t callType = DMR_CALL_GROUP;
-    if(parsed.dstId == ALL_CALL_ID)
+    if (parsed.dstId == ALL_CALL_ID)
         callType = DMR_CALL_ALL;
-    else if(lc[0] == LC_PRIVATE_FLAG)
+    else if (lc[0] == LC_PRIVATE_FLAG)
         callType = DMR_CALL_PRIVATE;
 
     engine.lastActivityTickMs = now;
 
     pthread_mutex_lock(&engine.statusMutex);
     memcpy(engine.status.lc, lc, sizeof(engine.status.lc));
-    engine.status.sourceId      = parsed.srcId;
+    engine.status.sourceId = parsed.srcId;
     engine.status.destinationId = parsed.dstId;
-    engine.status.callType      = callType;
-    engine.status.callValid     = true;
-    engine.status.callActive    = true;
+    engine.status.callType = callType;
+    engine.status.callValid = true;
+    engine.status.callActive = true;
     engine.status.lcCount++;
-    engine.status.lastUpdateMs  = now;
+    engine.status.lastUpdateMs = now;
     pthread_mutex_unlock(&engine.statusMutex);
 }
 
@@ -382,7 +378,7 @@ static void serviceReceivedData(uint32_t now)
     HR_C6000::DmrRxStatus rx;
     HR_C6000::DmrSyncType syncType;
 
-    if(C6000.readDmrRxStatus(rx) != 0)
+    if (C6000.readDmrRxStatus(rx) != 0)
         return;
 
     /*
@@ -390,12 +386,11 @@ static void serviceReceivedData(uint32_t now)
      * not use DMO/RMO selection or any TX behaviour, so the value is only
      * consumed here to keep the register access sequence complete.
      */
-    if(C6000.readDmrSyncType(syncType) != 0)
+    if (C6000.readDmrSyncType(syncType) != 0)
         return;
-    (void) syncType;
+    (void)syncType;
 
-    if(!rx.crcValid)
-    {
+    if (!rx.crcValid) {
         incrementCrcError(now);
         return;
     }
@@ -405,17 +400,16 @@ static void serviceReceivedData(uint32_t now)
      * state machine for re-initialisation on the next timeslot, matching
      * OpenGD77's DMR_STATE_RX_END path.
      */
-    if((rx.syncClass == SYNC_CLASS_DATA) &&
-       (rx.dataType == DT_TERMINATOR_WITH_LC))
-    {
+    if ((rx.syncClass == SYNC_CLASS_DATA)
+        && (rx.dataType == DT_TERMINATOR_WITH_LC)) {
         engine.lastActivityTickMs = now;
         engine.tickCount = 0;
 
-        engine.recentValidFrame     = true;
+        engine.recentValidFrame = true;
         engine.lastValidFrameTickMs = now;
 
         pthread_mutex_lock(&engine.statusMutex);
-        engine.status.callActive   = false;
+        engine.status.callActive = false;
         engine.status.lastUpdateMs = now;
         pthread_mutex_unlock(&engine.statusMutex);
 
@@ -431,11 +425,10 @@ static void serviceReceivedData(uint32_t now)
     engine.lastActivityTickMs = now;
     engine.tickCount = 0;
 
-    engine.recentValidFrame     = true;
+    engine.recentValidFrame = true;
     engine.lastValidFrameTickMs = now;
 
-    if(engine.slotState == SlotState::IDLE)
-    {
+    if (engine.slotState == SlotState::IDLE) {
         /*
          * Late entry/start of reception, as in hrc6000SysReceivedDataInt():
          * arm receive for the next timeslot and start the RX state machine.
@@ -465,14 +458,14 @@ static void serviceSystemInterrupt()
     engine.status.lastUpdateMs = now;
     pthread_mutex_unlock(&engine.statusMutex);
 
-    if(C6000.readDmrInterruptFlags(flags) != 0)
+    if (C6000.readDmrInterruptFlags(flags) != 0)
         return;
 
     HR_C6000::DmrCach cach;
-    if(C6000.readDmrCach(cach) == 0)
+    if (C6000.readDmrCach(cach) == 0)
         publishCach(cach, now);
 
-    if((flags & HR_C6000::RECEIVED_DATA) != 0)
+    if ((flags & HR_C6000::RECEIVED_DATA) != 0)
         serviceReceivedData(now);
 
     /*
@@ -481,7 +474,7 @@ static void serviceSystemInterrupt()
      * the receive-only M1 engine. ABNORMAL_EXIT does not end the call here:
      * the inactivity timeout or a Terminator does.
      */
-    if(flags != 0)
+    if (flags != 0)
         C6000.clearDmrInterruptFlags(flags);
 }
 
@@ -495,22 +488,20 @@ static void serviceTimeslot()
     engine.status.lastUpdateMs = now;
     pthread_mutex_unlock(&engine.statusMutex);
 
-    if(C6000.readDmrCach(cach) != 0)
+    if (C6000.readDmrCach(cach) != 0)
         return;
 
     publishCach(cach, now);
     uint8_t receivedTimeCode = cach.timeSlot;
 
-    if(engine.slotState == SlotState::RX_END)
-    {
+    if (engine.slotState == SlotState::RX_END) {
         rearmReceiver();
         resetSlotTracking();
         updateDerivedStatus(now);
         return;
     }
 
-    if(engine.slotState == SlotState::IDLE)
-    {
+    if (engine.slotState == SlotState::IDLE) {
         /*
          * OpenGD77 re-initialises digital RX after START_TICK_TIMEOUT idle
          * timeslots (hrc6000TimeslotInterruptHandler, DMR_STATE_IDLE). Do the
@@ -518,8 +509,7 @@ static void serviceTimeslot()
          * arrives. This is also the recovery path when no call is present.
          */
         engine.tickCount++;
-        if(engine.tickCount > TS_IDLE_TICK_TIMEOUT)
-        {
+        if (engine.tickCount > TS_IDLE_TICK_TIMEOUT) {
             rearmReceiver();
             resetSlotTracking();
         }
@@ -535,55 +525,44 @@ static void serviceTimeslot()
      * is not a reliable comparison (see the OpenGD77 note at the timecode
      * extraction), hence tracking stops there.
      */
-    if(engine.timeCode == -1)
-    {
-        engine.tsAgreed    = 0;
+    if (engine.timeCode == -1) {
+        engine.tsAgreed = 0;
         engine.tsDisagreed = 0;
-        engine.timeCode    = receivedTimeCode;
-    }
-    else
-    {
+        engine.timeCode = receivedTimeCode;
+    } else {
         engine.timeCode ^= 1;
 
-        if(engine.tsAgreed != TS_IS_LOCKED)
-        {
-            if(engine.timeCode == receivedTimeCode)
-            {
-                if(engine.tsAgreed < (TS_STABLE_THRESHOLD + 1))
+        if (engine.tsAgreed != TS_IS_LOCKED) {
+            if (engine.timeCode == receivedTimeCode) {
+                if (engine.tsAgreed < (TS_STABLE_THRESHOLD + 1))
                     engine.tsAgreed++;
-                if(engine.tsDisagreed > 0)
+                if (engine.tsDisagreed > 0)
                     engine.tsDisagreed--;
-            }
-            else
-            {
+            } else {
                 engine.tsDisagreed++;
-                if(engine.tsAgreed > 0)
+                if (engine.tsAgreed > 0)
                     engine.tsAgreed--;
 
-                if(engine.tsDisagreed > TS_DISAGREE_THRESHOLD)
-                {
-                    engine.timeCode       = receivedTimeCode;
-                    engine.tsDisagreed    = 0;
-                    engine.tsAgreed       = 0;
-                    engine.tsLockedTS     = -1;
+                if (engine.tsDisagreed > TS_DISAGREE_THRESHOLD) {
+                    engine.timeCode = receivedTimeCode;
+                    engine.tsDisagreed = 0;
+                    engine.tsAgreed = 0;
+                    engine.tsLockedTS = -1;
                     incrementSyncError(now);
                 }
             }
         }
     }
 
-    switch(engine.slotState)
-    {
+    switch (engine.slotState) {
         case SlotState::RX_1:
-            if((engine.tsLockedTS < 0) &&
-               (engine.tsAgreed > TS_STABLE_THRESHOLD))
-            {
+            if ((engine.tsLockedTS < 0)
+                && (engine.tsAgreed > TS_STABLE_THRESHOLD)) {
                 engine.tsLockedTS = engine.timeCode;
-                engine.tsAgreed   = TS_IS_LOCKED;
+                engine.tsAgreed = TS_IS_LOCKED;
             }
 
-            if(engine.tsAgreed == TS_IS_LOCKED)
-            {
+            if (engine.tsAgreed == TS_IS_LOCKED) {
                 C6000.writeCfgRegister(0x41, REG41_IDLE_NEXT);
                 engine.slotState = SlotState::RX_2;
             }
@@ -599,10 +578,9 @@ static void serviceTimeslot()
     }
 
     engine.tickCount++;
-    if(((engine.slotState == SlotState::RX_1) ||
-        (engine.slotState == SlotState::RX_2)) &&
-       (engine.tickCount > TS_END_TICK_TIMEOUT))
-    {
+    if (((engine.slotState == SlotState::RX_1)
+         || (engine.slotState == SlotState::RX_2))
+        && (engine.tickCount > TS_END_TICK_TIMEOUT)) {
         /*
          * No valid SYS data for about 390 ms: return to idle and re-arm the
          * receiver as OpenGD77's RX timeout path does.
@@ -617,22 +595,19 @@ static void serviceTimeslot()
 
 static void *dmrWorker(void *arg)
 {
-    (void) arg;
+    (void)arg;
 
-    for(;;)
-    {
+    for (;;) {
         bool startRequested = false;
 
         pthread_mutex_lock(&engine.stateMutex);
-        if(engine.startPending)
-        {
+        if (engine.startPending) {
             engine.startPending = false;
-            startRequested      = true;
+            startRequested = true;
         }
         pthread_mutex_unlock(&engine.stateMutex);
 
-        if(startRequested)
-        {
+        if (startRequested) {
             int result;
 
             pthread_mutex_lock(&engine.serviceMutex);
@@ -640,57 +615,53 @@ static void *dmrWorker(void *arg)
 
             C6000.dmrMode();
             result = C6000.setDmrColorCode(engine.config.colorCode);
-            if(result == 0)
+            if (result == 0)
                 result = C6000.clearDmrInterruptFlags(0xFF);
 
-            if(result == 0)
-            {
+            if (result == 0) {
                 resetSlotTracking();
-                engine.lastActivityTickMs   = tickNow();
+                engine.lastActivityTickMs = tickNow();
                 engine.lastValidFrameTickMs = 0;
-                engine.recentValidFrame     = false;
-                engine.haveCach             = false;
-                engine.lastCachColorCode    = 0;
-                engine.lastCachTimeSlot     = 0;
+                engine.recentValidFrame = false;
+                engine.haveCach = false;
+                engine.lastCachColorCode = 0;
+                engine.lastCachTimeSlot = 0;
 
                 pthread_mutex_lock(&engine.statusMutex);
                 memset(&engine.status, 0, sizeof(engine.status));
-                engine.status.running      = true;
+                engine.status.running = true;
                 engine.status.lastUpdateMs = tickNow();
                 pthread_mutex_unlock(&engine.statusMutex);
 
                 engine.running = true;
                 engine.irqEvents.store(0, std::memory_order_release);
                 enableExti();
-            }
-            else
-            {
+            } else {
                 engine.running = false;
                 disableExti();
 
                 pthread_mutex_lock(&engine.statusMutex);
                 memset(&engine.status, 0, sizeof(engine.status));
-                engine.status.running      = false;
+                engine.status.running = false;
                 engine.status.lastUpdateMs = tickNow();
                 pthread_mutex_unlock(&engine.statusMutex);
             }
             pthread_mutex_unlock(&engine.serviceMutex);
 
             pthread_mutex_lock(&engine.stateMutex);
-            engine.startResult   = result;
+            engine.startResult = result;
             engine.startComplete = true;
             pthread_cond_broadcast(&engine.stateCond);
             pthread_mutex_unlock(&engine.stateMutex);
         }
 
         pthread_mutex_lock(&engine.serviceMutex);
-        if(engine.running)
-        {
-            uint32_t events = engine.irqEvents.exchange(
-                0, std::memory_order_acquire);
-            if((events & EVENT_SYS) != 0)
+        if (engine.running) {
+            uint32_t events =
+                engine.irqEvents.exchange(0, std::memory_order_acquire);
+            if ((events & EVENT_SYS) != 0)
                 serviceSystemInterrupt();
-            if((events & EVENT_TS) != 0)
+            if ((events & EVENT_TS) != 0)
                 serviceTimeslot();
             /* EVENT_RF_TX is deliberately not serviced: M1 is receive-only. */
 
@@ -711,26 +682,25 @@ static int ensureWorker()
     int result = 0;
 
     pthread_mutex_lock(&engine.stateMutex);
-    if(!engine.workerCreated)
-    {
+    if (!engine.workerCreated) {
         pthread_attr_t attr;
         struct sched_param param;
 
         pthread_attr_init(&attr);
         pthread_attr_setstacksize(&attr, DMR_WORKER_STACK_SIZE);
 
-        #ifdef _MIOSIX
+#ifdef _MIOSIX
         param.sched_priority = THREAD_PRIO_HIGH;
         pthread_attr_setschedparam(&attr, &param);
-        #else
-        (void) param;
-        #endif
+#else
+        (void)param;
+#endif
 
         int createResult = pthread_create(&engine.workerThread, &attr,
                                           dmrWorker, nullptr);
         pthread_attr_destroy(&attr);
 
-        if(createResult == 0)
+        if (createResult == 0)
             engine.workerCreated = true;
         else
             result = -createResult;
@@ -749,8 +719,7 @@ static int ensureWorker()
  */
 void EXTI0_IRQHandler()
 {
-    if((EXTI->PR & EXTI_PR_PR0) != 0)
-    {
+    if ((EXTI->PR & EXTI_PR_PR0) != 0) {
         EXTI->PR = EXTI_PR_PR0;
         engine.tsIrqTick.store(tickNow(), std::memory_order_relaxed);
         engine.irqEvents.fetch_or(EVENT_TS, std::memory_order_release);
@@ -759,8 +728,7 @@ void EXTI0_IRQHandler()
 
 void EXTI1_IRQHandler()
 {
-    if((EXTI->PR & EXTI_PR_PR1) != 0)
-    {
+    if ((EXTI->PR & EXTI_PR_PR1) != 0) {
         EXTI->PR = EXTI_PR_PR1;
         engine.sysIrqTick.store(tickNow(), std::memory_order_relaxed);
         engine.irqEvents.fetch_or(EVENT_SYS, std::memory_order_release);
@@ -769,8 +737,7 @@ void EXTI1_IRQHandler()
 
 void EXTI2_IRQHandler()
 {
-    if((EXTI->PR & EXTI_PR_PR2) != 0)
-    {
+    if ((EXTI->PR & EXTI_PR_PR2) != 0) {
         EXTI->PR = EXTI_PR_PR2;
         engine.rfTxIrqTick.store(tickNow(), std::memory_order_relaxed);
         engine.irqEvents.fetch_or(EVENT_RF_TX, std::memory_order_release);
@@ -779,15 +746,15 @@ void EXTI2_IRQHandler()
 
 int dmrEngineStart(const struct dmrEngineConfig *config)
 {
-    if(config == nullptr)
+    if (config == nullptr)
         return -EINVAL;
-    if(config->colorCode > 0x0FU)
+    if (config->colorCode > 0x0FU)
         return -EINVAL;
-    if(config->timeSlot > 2U)
+    if (config->timeSlot > 2U)
         return -EINVAL;
 
     int result = ensureWorker();
-    if(result != 0)
+    if (result != 0)
         return result;
 
     /*
@@ -800,13 +767,13 @@ int dmrEngineStart(const struct dmrEngineConfig *config)
     pthread_mutex_lock(&engine.serviceMutex);
     engine.running = false;
     engine.irqEvents.store(0, std::memory_order_release);
-    engine.config  = *config;
+    engine.config = *config;
     pthread_mutex_unlock(&engine.serviceMutex);
 
     pthread_mutex_lock(&engine.stateMutex);
-    engine.startPending  = true;
+    engine.startPending = true;
     engine.startComplete = false;
-    while(!engine.startComplete)
+    while (!engine.startComplete)
         pthread_cond_wait(&engine.stateCond, &engine.stateMutex);
     result = engine.startResult;
     pthread_mutex_unlock(&engine.stateMutex);
@@ -829,14 +796,14 @@ void dmrEngineStop(void)
     pthread_mutex_unlock(&engine.serviceMutex);
 
     pthread_mutex_lock(&engine.statusMutex);
-    engine.status.running      = false;
+    engine.status.running = false;
     engine.status.lastUpdateMs = tickNow();
     pthread_mutex_unlock(&engine.statusMutex);
 }
 
 void dmrEngineGetStatus(struct dmrEngineStatus *status)
 {
-    if(status == nullptr)
+    if (status == nullptr)
         return;
 
     pthread_mutex_lock(&engine.statusMutex);
@@ -853,18 +820,18 @@ void dmrEngineResetStats(void)
     const uint32_t now = tickNow();
 
     pthread_mutex_lock(&engine.statusMutex);
-    engine.status.timeslotCount  = 0;
-    engine.status.sysCount       = 0;
-    engine.status.lcCount        = 0;
-    engine.status.crcErrorCount  = 0;
+    engine.status.timeslotCount = 0;
+    engine.status.sysCount = 0;
+    engine.status.lcCount = 0;
+    engine.status.crcErrorCount = 0;
     engine.status.syncErrorCount = 0;
 
-    engine.status.callValid      = false;
-    engine.status.callActive     = false;
-    engine.status.callType       = DMR_CALL_NONE;
+    engine.status.callValid = false;
+    engine.status.callActive = false;
+    engine.status.callType = DMR_CALL_NONE;
     memset(engine.status.lc, 0, sizeof(engine.status.lc));
-    engine.status.sourceId       = 0;
-    engine.status.destinationId  = 0;
-    engine.status.lastUpdateMs   = now;
+    engine.status.sourceId = 0;
+    engine.status.destinationId = 0;
+    engine.status.lastUpdateMs = now;
     pthread_mutex_unlock(&engine.statusMutex);
 }

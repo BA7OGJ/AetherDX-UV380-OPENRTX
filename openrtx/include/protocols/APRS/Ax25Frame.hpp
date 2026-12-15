@@ -42,12 +42,14 @@ uint16_t ax25Fcs(const uint8_t *data, const size_t len);
 class Ax25Frame
 {
 public:
-    static constexpr size_t MAX_INFO_SIZE  = 256;  ///< Largest info field.
-    static constexpr size_t MAX_ADDRESSES  = 8;    ///< Destination, source and digipeaters.
-    static constexpr size_t ADDRESS_SIZE   = 7;    ///< Encoded size of one address.
-    static constexpr size_t MAX_FRAME_SIZE = (MAX_ADDRESSES * ADDRESS_SIZE)
-                                           + 2 + MAX_INFO_SIZE;
-    static constexpr size_t MAX_BITS       = (MAX_FRAME_SIZE + 4) * 10; ///< Worst case bit stuffing.
+    static constexpr size_t MAX_INFO_SIZE = 256; ///< Largest info field.
+    static constexpr size_t MAX_ADDRESSES =
+        8; ///< Destination, source and digipeaters.
+    static constexpr size_t ADDRESS_SIZE = 7; ///< Encoded size of one address.
+    static constexpr size_t MAX_FRAME_SIZE = (MAX_ADDRESSES * ADDRESS_SIZE) + 2
+                                           + MAX_INFO_SIZE;
+    static constexpr size_t MAX_BITS = (MAX_FRAME_SIZE + 4)
+                                     * 10; ///< Worst case bit stuffing.
 
     /** Constructor. */
     Ax25Frame();
@@ -130,10 +132,11 @@ private:
     static bool encodeAddress(const char *callsign, const uint8_t ssid,
                               const bool repeated, uint8_t *out);
 
-    size_t  addressesLen;                        ///< Bytes used in addresses.
-    size_t  infoLen;                             ///< Bytes used in info.
-    uint8_t addresses[MAX_ADDRESSES * ADDRESS_SIZE]; ///< Encoded addresses, in order.
-    uint8_t info[MAX_INFO_SIZE];                 ///< Information field.
+    size_t addressesLen;               ///< Bytes used in addresses.
+    size_t infoLen;                    ///< Bytes used in info.
+    uint8_t addresses[MAX_ADDRESSES
+                      * ADDRESS_SIZE]; ///< Encoded addresses, in order.
+    uint8_t info[MAX_INFO_SIZE];       ///< Information field.
 };
 
 } // namespace aprs

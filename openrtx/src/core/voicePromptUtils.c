@@ -711,8 +711,8 @@ void vp_announceSettingsTimeDate()
 
     char buffer[16] = "\0";
     sniprintf(buffer, 16, "%04u/%02d/%02d",
-              (unsigned int) (2000 + local_time.year),
-              local_time.month, local_time.date);
+              (unsigned int)(2000 + local_time.year), local_time.month,
+              local_time.date);
     vp_queueString(buffer,
                    vpAnnounceCommonSymbols | vpAnnounceLessCommonSymbols);
 

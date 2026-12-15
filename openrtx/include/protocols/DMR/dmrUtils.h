@@ -72,8 +72,7 @@ void dmrUtils_bitsToByteLE(const bool *bits, uint8_t *out);
  * @return Hamming distance in bits.
  */
 unsigned int dmrUtils_compare(const unsigned char *bytes1,
-                              const unsigned char *bytes2,
-                              unsigned int length);
+                              const unsigned char *bytes2, unsigned int length);
 
 #ifdef __cplusplus
 }

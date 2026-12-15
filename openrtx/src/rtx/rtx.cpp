@@ -27,7 +27,7 @@ static OpMode_FM fmMode;          // FM mode handler
 static OpMode_M17 m17Mode;        // M17 mode handler
 #endif
 #ifdef CONFIG_DMR
-static OpMode_DMR dmrMode;        // DMR mode handler
+static OpMode_DMR dmrMode; // DMR mode handler
 #endif
 
 void rtx_init(pthread_mutex_t *m)

@@ -10,9 +10,10 @@
 namespace aprs
 {
 
-static constexpr uint8_t HDLC_FLAG = 0x7E;   ///< HDLC flag sequence.
-static constexpr uint8_t CTRL_UI   = 0x03;   ///< Control field, unnumbered information.
-static constexpr uint8_t PID_NONE  = 0xF0;   ///< Protocol identifier, no layer 3.
+static constexpr uint8_t HDLC_FLAG = 0x7E; ///< HDLC flag sequence.
+static constexpr uint8_t CTRL_UI =
+    0x03; ///< Control field, unnumbered information.
+static constexpr uint8_t PID_NONE = 0xF0; ///< Protocol identifier, no layer 3.
 
 /**
  * Bit-packed writer, most significant bit first.
@@ -27,8 +28,7 @@ public:
 
     void put(const uint8_t bit)
     {
-        if (bitPos >= (capacity * 8))
-        {
+        if (bitPos >= (capacity * 8)) {
             overflow = true;
             return;
         }
@@ -39,15 +39,24 @@ public:
         bitPos++;
     }
 
-    size_t length() const { return bitPos; }
-    size_t bytes()  const { return (bitPos + 7) / 8; }
-    bool   ok()     const { return overflow == false; }
+    size_t length() const
+    {
+        return bitPos;
+    }
+    size_t bytes() const
+    {
+        return (bitPos + 7) / 8;
+    }
+    bool ok() const
+    {
+        return overflow == false;
+    }
 
 private:
     uint8_t *data;
-    size_t   capacity;
-    size_t   bitPos;
-    bool     overflow;
+    size_t capacity;
+    size_t bitPos;
+    bool overflow;
 };
 
 /**
@@ -61,8 +70,7 @@ static uint16_t crcUpdate(uint16_t crc, const uint8_t byte)
 {
     crc ^= byte;
 
-    for (uint8_t b = 0; b < 8; b++)
-    {
+    for (uint8_t b = 0; b < 8; b++) {
         if (crc & 0x0001)
             crc = (crc >> 1) ^ 0x8408;
         else
@@ -92,21 +100,16 @@ static void emitFlag(BitWriter &writer)
  */
 static void emitByte(BitWriter &writer, uint8_t &ones, const uint8_t byte)
 {
-    for (uint8_t b = 0; b < 8; b++)
-    {
+    for (uint8_t b = 0; b < 8; b++) {
         const uint8_t bit = (byte >> b) & 0x01;
         writer.put(bit);
 
-        if (bit != 0)
-        {
-            if (++ones == 5)
-            {
+        if (bit != 0) {
+            if (++ones == 5) {
                 writer.put(0);
                 ones = 0;
             }
-        }
-        else
-        {
+        } else {
             ones = 0;
         }
     }
@@ -134,7 +137,7 @@ Ax25Frame::Ax25Frame() : addressesLen(0), infoLen(0)
 void Ax25Frame::reset()
 {
     addressesLen = 0;
-    infoLen      = 0;
+    infoLen = 0;
     memset(addresses, 0x00, sizeof(addresses));
     memset(info, 0x00, sizeof(info));
 }
@@ -150,8 +153,7 @@ bool Ax25Frame::encodeAddress(const char *callsign, const uint8_t ssid,
     if ((len == 0) || (len > 6))
         return false;
 
-    for (size_t i = 0; i < 6; i++)
-    {
+    for (size_t i = 0; i < 6; i++) {
         char c = (i < len) ? callsign[i] : ' ';
 
         if ((c >= 'a') && (c <= 'z'))
@@ -249,8 +251,8 @@ size_t Ax25Frame::encode(uint8_t *out, const size_t maxBytes,
     memset(out, 0x00, maxBytes);
 
     BitWriter writer(out, maxBytes);
-    uint8_t   ones = 0;
-    uint16_t  crc  = 0xFFFF;
+    uint8_t ones = 0;
+    uint16_t crc = 0xFFFF;
 
     /* Opening flags, bit stuffing does not apply to them. */
     for (uint8_t i = 0; i < preambleFlags; i++)
@@ -260,8 +262,7 @@ size_t Ax25Frame::encode(uint8_t *out, const size_t maxBytes,
      * Address field: the last address carries the extension bit, which is set
      * here so that the caller does not have to care about it.
      */
-    for (size_t i = 0; i < addressesLen; i++)
-    {
+    for (size_t i = 0; i < addressesLen; i++) {
         uint8_t byte = addresses[i];
 
         if (i == (addressesLen - 1))
@@ -277,8 +278,7 @@ size_t Ax25Frame::encode(uint8_t *out, const size_t maxBytes,
     crc = crcUpdate(crc, PID_NONE);
     emitByte(writer, ones, PID_NONE);
 
-    for (size_t i = 0; i < infoLen; i++)
-    {
+    for (size_t i = 0; i < infoLen; i++) {
         crc = crcUpdate(crc, info[i]);
         emitByte(writer, ones, info[i]);
     }

@@ -61,18 +61,18 @@ public:
 
 private:
     static constexpr uint8_t SAMPLES_PER_SYMBOL =
-        (APRS_SAMPLE_RATE / APRS_SYMBOL_RATE); ///< Samples per bit.
-    static constexpr uint8_t ROLLOVER_THRESH =
-        SAMPLES_PER_SYMBOL / 2;                ///< Symbol centre threshold.
-    static constexpr uint8_t DCD_THRESH = 10;  ///< Crossings for carrier.
-    static constexpr uint8_t DCD_BITS = 80;    ///< DCD hold time, in bits.
-    static constexpr int8_t NUDGE_THRESH = 2;  ///< Clock error needing a nudge.
-    static constexpr int8_t NUDGE = 1;         ///< Clock adjustment step.
+        (APRS_SAMPLE_RATE / APRS_SYMBOL_RATE);    ///< Samples per bit.
+    static constexpr uint8_t ROLLOVER_THRESH = SAMPLES_PER_SYMBOL
+                                             / 2; ///< Symbol centre threshold.
+    static constexpr uint8_t DCD_THRESH = 10;     ///< Crossings for carrier.
+    static constexpr uint8_t DCD_BITS = 80;       ///< DCD hold time, in bits.
+    static constexpr int8_t NUDGE_THRESH = 2; ///< Clock error needing a nudge.
+    static constexpr int8_t NUDGE = 1;        ///< Clock adjustment step.
 
-    int16_t lastSample;   ///< Previous demodulator sample.
-    int8_t  clock;        ///< Sample position within the current symbol.
-    int8_t  dcdCrossings; ///< Crossings near the symbol centre.
-    int8_t  dcdBitTimer;  ///< Remaining carrier detect hold time, in bits.
+    int16_t lastSample;                       ///< Previous demodulator sample.
+    int8_t clock;        ///< Sample position within the current symbol.
+    int8_t dcdCrossings; ///< Crossings near the symbol centre.
+    int8_t dcdBitTimer;  ///< Remaining carrier detect hold time, in bits.
 };
 
 } // namespace aprs

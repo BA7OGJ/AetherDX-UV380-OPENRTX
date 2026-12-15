@@ -31,10 +31,10 @@ namespace aprs
 class Afsk1200
 {
 public:
-    static constexpr uint32_t MARK_TONE  = 1200; ///< Mark tone frequency, Hz.
+    static constexpr uint32_t MARK_TONE = 1200;  ///< Mark tone frequency, Hz.
     static constexpr uint32_t SPACE_TONE = 2200; ///< Space tone frequency, Hz.
-    static constexpr uint32_t BAUDRATE   = 1200; ///< Symbol rate, baud.
-    static constexpr uint8_t  MID_SAMPLE = 128;  ///< Sample value for silence.
+    static constexpr uint32_t BAUDRATE = 1200;   ///< Symbol rate, baud.
+    static constexpr uint8_t MID_SAMPLE = 128;   ///< Sample value for silence.
 
     /**
      * Constructor.
@@ -72,16 +72,16 @@ private:
     /** Apply the bit at the current position to the NRZI encoder. */
     void nextBit();
 
-    uint32_t sampleRate;   ///< Sampling rate, in samples/second.
-    uint32_t incMark;      ///< Phase increment for the mark tone.
-    uint32_t incSpace;     ///< Phase increment for the space tone.
-    uint32_t increment;    ///< Phase increment currently in use.
-    uint32_t phase;        ///< 32 bit phase accumulator.
-    uint64_t bitAcc;       ///< Bit clock accumulator.
-    const uint8_t *bits;   ///< Bit stream being transmitted.
-    size_t bitLength;      ///< Length of the bit stream, in bits.
-    size_t bitPosition;    ///< Index of the bit currently applied.
-    bool   active;         ///< Transmission in progress.
+    uint32_t sampleRate; ///< Sampling rate, in samples/second.
+    uint32_t incMark;    ///< Phase increment for the mark tone.
+    uint32_t incSpace;   ///< Phase increment for the space tone.
+    uint32_t increment;  ///< Phase increment currently in use.
+    uint32_t phase;      ///< 32 bit phase accumulator.
+    uint64_t bitAcc;     ///< Bit clock accumulator.
+    const uint8_t *bits; ///< Bit stream being transmitted.
+    size_t bitLength;    ///< Length of the bit stream, in bits.
+    size_t bitPosition;  ///< Index of the bit currently applied.
+    bool active;         ///< Transmission in progress.
 };
 
 } // namespace aprs

@@ -20,15 +20,9 @@ static constexpr int16_t SIGNAL_AMPLITUDE = 32;
 static const char *const BASEBAND_ASSET = APRS_ASSET_DIR "/aprs.raw";
 
 static const char *const EXPECTED_INFO[] = {
-    ":N2BP-7   :Testing 1",
-    ":N2BP-7   :Testing 2",
-    ":N2BP-7   :Testing 3",
-    ":N2BP-7   :Testing 4",
-    ":N2BP-7   :Testing 5",
-    ":N2BP-7   :Testing 6",
-    ":N2BP-7   :Testing 7",
-    ":N2BP-7   :Testing 8",
-    ":N2BP-7   :Testing 9",
+    ":N2BP-7   :Testing 1",  ":N2BP-7   :Testing 2", ":N2BP-7   :Testing 3",
+    ":N2BP-7   :Testing 4",  ":N2BP-7   :Testing 5", ":N2BP-7   :Testing 6",
+    ":N2BP-7   :Testing 7",  ":N2BP-7   :Testing 8", ":N2BP-7   :Testing 9",
     ":N2BP-7   :Testing 10",
 };
 
@@ -53,8 +47,7 @@ static size_t modulateBits(const uint8_t *bits, const size_t bitLength,
 
     size_t count = 0;
 
-    while (modulator.running() && (count < maxSamples))
-    {
+    while (modulator.running() && (count < maxSamples)) {
         const int value = static_cast<int>(modulator.sample()) - 128;
         out[count++] = static_cast<int16_t>(value * amplitude);
     }
@@ -96,19 +89,17 @@ static bool receivePacket(aprs::AprsRx &rx, const int16_t *samples,
 {
     bool found = false;
 
-    for (size_t offset = 0; offset < count; offset += aprs::APRS_BUF_SIZE)
-    {
+    for (size_t offset = 0; offset < count; offset += aprs::APRS_BUF_SIZE) {
         const size_t remaining = count - offset;
-        const size_t chunk = (remaining < aprs::APRS_BUF_SIZE)
-                                 ? remaining
-                                 : aprs::APRS_BUF_SIZE;
+        const size_t chunk = (remaining < aprs::APRS_BUF_SIZE) ?
+                                 remaining :
+                                 aprs::APRS_BUF_SIZE;
 
         rx.update(&samples[offset], chunk);
 
         aprs::AprsPacket packet;
 
-        while (rx.getPacket(packet))
-        {
+        while (rx.getPacket(packet)) {
             out = packet;
             found = true;
         }
@@ -117,8 +108,7 @@ static bool receivePacket(aprs::AprsRx &rx, const int16_t *samples,
     return found;
 }
 
-TEST_CASE("APRS receiver decodes the recorded baseband stream",
-          "[aprs][rx]")
+TEST_CASE("APRS receiver decodes the recorded baseband stream", "[aprs][rx]")
 {
     FILE *file = fopen(BASEBAND_ASSET, "rb");
     REQUIRE(file != nullptr);
@@ -127,10 +117,9 @@ TEST_CASE("APRS receiver decodes the recorded baseband stream",
     int16_t block[aprs::APRS_BUF_SIZE];
     size_t packets = 0;
 
-    while (true)
-    {
-        const size_t got = fread(block, sizeof(block[0]),
-                                 aprs::APRS_BUF_SIZE, file);
+    while (true) {
+        const size_t got = fread(block, sizeof(block[0]), aprs::APRS_BUF_SIZE,
+                                 file);
 
         if (got == 0)
             break;
@@ -139,8 +128,7 @@ TEST_CASE("APRS receiver decodes the recorded baseband stream",
 
         aprs::AprsPacket packet;
 
-        while (rx.getPacket(packet))
-        {
+        while (rx.getPacket(packet)) {
             REQUIRE(packets < 10);
             REQUIRE(strcmp(packet.source, "N2BP") == 0);
             REQUIRE(packet.sourceSsid == 7);
@@ -188,8 +176,7 @@ TEST_CASE("APRS receiver decodes an AFSK position frame end to end",
     REQUIRE(packet.longitude == 116397167);
 }
 
-TEST_CASE("APRS receiver decodes an AFSK status frame end to end",
-          "[aprs][rx]")
+TEST_CASE("APRS receiver decodes an AFSK status frame end to end", "[aprs][rx]")
 {
     aprs::Ax25Frame frame;
 
@@ -212,8 +199,7 @@ TEST_CASE("APRS receiver decodes an AFSK status frame end to end",
     REQUIRE(packet.status == true);
 }
 
-TEST_CASE("APRS receiver decodes a timestamped position frame",
-          "[aprs][rx]")
+TEST_CASE("APRS receiver decodes a timestamped position frame", "[aprs][rx]")
 {
     aprs::Ax25Frame frame;
 
@@ -233,8 +219,7 @@ TEST_CASE("APRS receiver decodes a timestamped position frame",
     REQUIRE(packet.hasTimestamp == true);
     REQUIRE(packet.latitude == 39912333);
     REQUIRE(packet.longitude == 116397167);
-    REQUIRE(strcmp(packet.info,
-                   "@092345z3954.74N/11623.83E>hello") == 0);
+    REQUIRE(strcmp(packet.info, "@092345z3954.74N/11623.83E>hello") == 0);
 }
 
 TEST_CASE("APRS receiver rejects a frame with a corrupted check sequence",
@@ -261,12 +246,11 @@ TEST_CASE("APRS receiver rejects a frame with a corrupted check sequence",
     aprs::AprsRx rx;
     bool decoded = false;
 
-    for (size_t offset = 0; offset < count; offset += aprs::APRS_BUF_SIZE)
-    {
+    for (size_t offset = 0; offset < count; offset += aprs::APRS_BUF_SIZE) {
         const size_t remaining = count - offset;
-        const size_t chunk = (remaining < aprs::APRS_BUF_SIZE)
-                                 ? remaining
-                                 : aprs::APRS_BUF_SIZE;
+        const size_t chunk = (remaining < aprs::APRS_BUF_SIZE) ?
+                                 remaining :
+                                 aprs::APRS_BUF_SIZE;
 
         if (rx.update(&audioBuffer[offset], chunk))
             decoded = true;

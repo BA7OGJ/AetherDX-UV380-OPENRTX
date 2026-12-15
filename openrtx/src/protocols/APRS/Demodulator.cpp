@@ -23,15 +23,9 @@ constexpr std::array<int16_t, Demodulator::CORRELATOR_SIZE>
     Demodulator::SPACE_CORRELATOR_Q;
 
 Demodulator::Demodulator() :
-    bpf(BPF_TAPS),
-    lpf(LPF_TAPS),
-    markI(MARK_CORRELATOR_I),
-    markQ(MARK_CORRELATOR_Q),
-    spaceI(SPACE_CORRELATOR_I),
-    spaceQ(SPACE_CORRELATOR_Q),
-    dcBlock(),
-    slicer(),
-    decoder()
+    bpf(BPF_TAPS), lpf(LPF_TAPS), markI(MARK_CORRELATOR_I),
+    markQ(MARK_CORRELATOR_Q), spaceI(SPACE_CORRELATOR_I),
+    spaceQ(SPACE_CORRELATOR_Q), dcBlock(), slicer(), decoder()
 {
     reset();
 }
@@ -74,8 +68,7 @@ bool Demodulator::update(const int16_t *samples, const size_t len)
     if (samples == nullptr)
         return false;
 
-    for (size_t i = 0; i < len; i++)
-    {
+    for (size_t i = 0; i < len; i++) {
         if (sample(samples[i]))
             ready = true;
     }

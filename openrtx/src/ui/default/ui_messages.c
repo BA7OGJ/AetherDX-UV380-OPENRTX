@@ -560,8 +560,8 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
 
     /* ---- Inverted header bar: "SENDER > RECIPIENT" ---- */
     point_t hdr_rect = { 0, 0 };
-    gfx_drawRect(hdr_rect, CONFIG_SCREEN_WIDTH, layout.top_h,
-                 color_selected, true);
+    gfx_drawRect(hdr_rect, CONFIG_SCREEN_WIDTH, layout.top_h, color_selected,
+                 true);
 
     const char *sender = msg->sender;
     const char *recipient = (msg->recipient[0] != '\0') ?
@@ -602,8 +602,8 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
 
     /* ---- Inverted bottom bar: "Reply" left, "N/M" centre ---- */
     point_t bot_rect = { 0, (int16_t)(CONFIG_SCREEN_HEIGHT - layout.bottom_h) };
-    gfx_drawRect(bot_rect, CONFIG_SCREEN_WIDTH, layout.bottom_h,
-                 color_selected, true);
+    gfx_drawRect(bot_rect, CONFIG_SCREEN_WIDTH, layout.bottom_h, color_selected,
+                 true);
 
     point_t bot_pos = { layout.bottom_pos.x,
                         CONFIG_SCREEN_HEIGHT - layout.bottom_h / 2 };
@@ -615,8 +615,8 @@ void _ui_drawMessagesDetail(ui_state_t *ui_state)
     char counter[12] = { 0 };
     sniprintf(counter, sizeof(counter), "%u/%u", (unsigned)(idx + 1),
               (unsigned)messages_count());
-    gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              color_selected_text, counter);
+    gfx_print(bot_pos, layout.top_font, TEXT_ALIGN_CENTER, color_selected_text,
+              counter);
 }
 
 void _ui_drawMessagesCompose(ui_state_t *ui_state)

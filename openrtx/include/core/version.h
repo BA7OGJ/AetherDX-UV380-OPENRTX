@@ -15,7 +15,7 @@ extern "C" {
  * Version string of this firmware build, generated at build time from the
  * project version and the git revision, e.g. "v0.5.0 2c1f14f4".
  */
-extern const char * const aetherdxVersion;
+extern const char *const aetherdxVersion;
 
 #ifdef __cplusplus
 }

@@ -11,8 +11,8 @@
 #include "rtx/rtx.h"
 #include <cstring>
 
-OpMode_DMR::OpMode_DMR() : engineStarted(false), startRx(false),
-                           startRetryTimer(0), squelchOpen(false)
+OpMode_DMR::OpMode_DMR() :
+    engineStarted(false), startRx(false), startRetryTimer(0), squelchOpen(false)
 {
     config.selfId = 0;
     config.destinationId = 0;
@@ -44,13 +44,11 @@ void OpMode_DMR::disable()
 
 void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
 {
-    switch (status->opStatus)
-    {
+    switch (status->opStatus) {
         case OFF:
             radio_disableRtx();
 
-            if (startRx == false)
-            {
+            if (startRx == false) {
                 if (engineStarted)
                     stopEngine();
                 clearStatus(status);
@@ -90,23 +88,17 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
             break;
     }
 
-    if (status->opStatus == RX)
-    {
-        if (newCfg)
-        {
+    if (status->opStatus == RX) {
+        if (newCfg) {
             if (engineStarted)
                 stopEngine();
             startRetryTimer = 0;
         }
 
-        if (engineStarted == false)
-        {
-            if (startRetryTimer > 0)
-            {
+        if (engineStarted == false) {
+            if (startRetryTimer > 0) {
                 startRetryTimer--;
-            }
-            else
-            {
+            } else {
                 startEngine(status);
                 if (engineStarted == false)
                     startRetryTimer = ENGINE_RETRY_STEPS;
@@ -115,13 +107,10 @@ void OpMode_DMR::update(rtxStatus_t *const status, const bool newCfg)
 
         copyEngineStatus(status);
 
-        if (status->callActive)
-        {
+        if (status->callActive) {
             platform_ledOn(GREEN);
             platform_ledOff(RED);
-        }
-        else
-        {
+        } else {
             platform_ledOff(GREEN);
             platform_ledOff(RED);
         }

@@ -51,7 +51,7 @@ void DMRLCfromBytes(const unsigned char *bytes, struct DMRLC *lc)
     lc->dstId = 0;
 
     lc->PF = (bytes[0U] & 0x80U) == 0x80U;
-    lc->R  = (bytes[0U] & 0x40U) == 0x40U;
+    lc->R = (bytes[0U] & 0x40U) == 0x40U;
 
     lc->FLCO = bytes[0U] & 0x3FU;
 
@@ -59,10 +59,10 @@ void DMRLCfromBytes(const unsigned char *bytes, struct DMRLC *lc)
 
     lc->options = bytes[2U];
 
-    lc->dstId = (((uint32_t)bytes[3U]) << 16) +
-                (((uint32_t)bytes[4U]) << 8) + ((uint32_t)bytes[5U]);
-    lc->srcId = (((uint32_t)bytes[6U]) << 16) +
-                (((uint32_t)bytes[7U]) << 8) + ((uint32_t)bytes[8U]);
+    lc->dstId = (((uint32_t)bytes[3U]) << 16) + (((uint32_t)bytes[4U]) << 8)
+              + ((uint32_t)bytes[5U]);
+    lc->srcId = (((uint32_t)bytes[6U]) << 16) + (((uint32_t)bytes[7U]) << 8)
+              + ((uint32_t)bytes[8U]);
 }
 
 void DMRLCfromBits(const bool *bits, struct DMRLC *lc)
@@ -76,7 +76,7 @@ void DMRLCfromBits(const bool *bits, struct DMRLC *lc)
     lc->dstId = 0U;
 
     lc->PF = bits[0U];
-    lc->R  = bits[1U];
+    lc->R = bits[1U];
 
     uint8_t temp1, temp2, temp3;
     dmrUtils_bitsToByteBE(bits + 0U, &temp1);
@@ -113,17 +113,14 @@ void DMRLC0(struct DMRLC *lc)
     lc->dstId = 0U;
 }
 
-
 void DMRLC_getDataFromBytes(unsigned char *bytes, const struct DMRLC *lc)
 {
     bytes[0U] = (unsigned char)lc->FLCO;
 
-    if (lc->PF)
-    {
+    if (lc->PF) {
         bytes[0U] |= 0x80U;
     }
-    if (lc->R)
-    {
+    if (lc->R) {
         bytes[0U] |= 0x40U;
     }
 
@@ -137,13 +134,13 @@ void DMRLC_getDataFromBytes(unsigned char *bytes, const struct DMRLC *lc)
 
     bytes[6U] = (lc->srcId >> 16) & 0xFF;
     bytes[7U] = (lc->srcId >> 8) & 0xFF;
-    bytes[8U] = (lc->srcId  & 0xFF);
+    bytes[8U] = (lc->srcId & 0xFF);
 }
 
 void DMRLC_getDataFromBits(bool *bits, const struct DMRLC *lc)
 {
     unsigned char bytes[9U];
-    DMRLC_getDataFromBytes(bytes,lc);
+    DMRLC_getDataFromBytes(bytes, lc);
 
     dmrUtils_byteToBitsBE(bytes[0U], bits + 0U);
     dmrUtils_byteToBitsBE(bytes[1U], bits + 8U);
