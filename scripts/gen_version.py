@@ -20,7 +20,7 @@ def escape(value: str) -> str:
 def git_describe(repo: str) -> str:
     try:
         output = subprocess.check_output(
-            ["git", "-C", repo, "describe", "--tags", "--dirty", "--always"],
+            ["git", "-C", repo, "describe", "--tags", "--always"],
             stderr=subprocess.DEVNULL,
             text=True,
         )
