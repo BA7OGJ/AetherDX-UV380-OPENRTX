@@ -27,12 +27,21 @@ void _ui_drawMainBackground()
 void _ui_drawMainTop(ui_state_t * ui_state)
 {
 #ifdef CONFIG_RTC
-    // Print clock on top bar
+    // Print the clock on the left of the top bar
     datetime_t local_time = utcToLocalTime(last_state.time,
                                            last_state.settings.utc_timezone);
-    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
+    gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_LEFT,
               color_white, "%02d:%02d:%02d", local_time.hour,
               local_time.minute, local_time.second);
+
+#if CONFIG_SCREEN_HEIGHT > 127
+    // Current date, on a small line just under the clock
+    point_t date_pos = {layout.top_pos.x, layout.top_pos.y + 10};
+    gfx_print(date_pos, FONT_SIZE_5PT, TEXT_ALIGN_LEFT, color_white,
+              "%04u/%02d/%02d",
+              (unsigned int) (2000 + local_time.year),
+              local_time.month, local_time.date);
+#endif
 #endif
     // If the radio has no built-in battery, print input voltage
 #ifdef CONFIG_BAT_NONE
