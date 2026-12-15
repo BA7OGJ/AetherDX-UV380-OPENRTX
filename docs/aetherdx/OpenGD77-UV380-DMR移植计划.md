@@ -4,21 +4,22 @@
 - 范围：TYT MD-UV380（STM32F405 + HR-C6000 + AT1846S）上的**普通 DMR**（DMO/RMO 手持台，非热点）。
 - 目标：把 OpenGD77 的 DMR 时隙引擎、LC/呼叫处理、TX/RX 时序移植进 AetherDX/OpenRTX 的 `OpMode` + 平台驱动分层；AMBE 语音 codec 只定义接口，不在本文实现。
 - 参考树（只读）：`D:\tyt uv380\opengd77-ref\OpenGD77-MDUV380-20260131\OpenGD77_MDUV380_DM1701_20260130\MDUV380_firmware`。下文 `OpenGD77/...` 均相对该树。
-- 本报告只做静态分析；报告本身未改生产源码。并行的驱动实现已编译通过，但尚未上机验证。
+- 本报告起初只做静态分析；随后按本文阶段 1 实现了只收 DMR 引擎、`OpMode_DMR`、RTX/UI 接入和 USB VCOM 调试（尚未上机验证）。
+- **M1 实施状态（2026-12-15）：** `platform/drivers/baseband/HR_C6000_DMR_UV3x0.cpp` 实现 EXTI0/1/2、worker 时隙状态机和 LC 捕获；`OpMode_DMR` 已注册到 RTX，UI 可切换 DMR 并显示 TG/PC/SRC/CC/TS；`DMR?`/`DMRRST` 调试命令已加入现有 VCOM 线程。TX、AMBE 语音、呼叫过滤/CPS 菜单仍是后续阶段。
 
 ---
 
 ## 0. 结论速览
 
-1. **普通 DMR 的核心不是协议解调**，而是 HR-C6000 的 30 ms 时隙控制：MCU 在 EXTI 中断里维护 `slotState`，读写 C6000 的 LC（page 0x02）和 AMBE（page 0x03），并通过 `0x40/0x41/0x50` 切换收发/突发类型。AetherDX 目前没有这套运行时。
+1. **普通 DMR 的核心不是协议解调**，而是 HR-C6000 的 30 ms 时隙控制：MCU 在 EXTI 中断里维护 `slotState`，读写 C6000 的 LC（page 0x02）和 AMBE（page 0x03），并通过 `0x40/0x41/0x50` 切换收发/突发类型。M1 已加入只收运行时，TX 路径仍未实现。
 2. **推荐三层结构**：
    - 平台层 `HR_C6000` 低层 DMR API（已加入，编译通过；尚未上机验证）+ **独立 DMR 引擎/工作线程**（处理 EXTI、30 ms 时隙、SPI、TX 突发节奏）；
    - `openrtx/src/rtx/OpMode_DMR`（策略/适配：PTT、CC/TS/TG/PC 过滤、`rtxStatus_t` 快照、audioPath/codec 接口）；
    - 现有 `openrtx/src/protocols/DMR/`（LC/EMB/FEC 解析与未来语音帧参数）。
 3. **最小里程碑可行**：进入 DMR、接 C6000 TS/SYS 中断、读 LC、显示呼叫信息；**不需要 AMBE，也不需要第二路 SPI**。
-4. **并行驱动进展与剩余硬缺口**（驱动已实现并编译通过，尚未上机）：
-   - 并行子代理已补上 **V_SPI（SPI2：PB12 CS，PB13/14/15）**：`c6000_vspi`、pinmap、SPI2 5.25 MHz 初始化，并把 `HR_C6000` 构造函数扩展为 U_SPI + V_SPI 两路；同时新增 named API：`readDmrLc/writeDmrLc`、`readDmrAmbe/writeDmrAmbe`、`readDmrRxStatus/readDmrCach/readDmrSyncType/readDmrInterruptFlags/clearDmrInterruptFlags`、`setDmrColorCode` 等。`dmrMode()` 也已按 OpenGD77 `SetDMR`/`InitDigitalDmrRx` 调整。
-   - 仍未完成/未验证：`HR_C6000` 中断引脚 PC0/PC1/PC2 与 EXTI 桥接、`CONFIG_DMR`、DMR 工作线程/时隙状态机、`OpMode_DMR`、`rtx.cpp` 注册；驱动侧 API 仍在互斥锁 + `__disable_irq()` 位操作下工作，**不能从 ISR 调用**；寄存器序列需要实机确认，未确认前不能发射。
+4. **驱动/M1 进展与剩余硬缺口**（已实现并编译通过，尚未上机）：
+   - V_SPI（SPI2：PB12 CS，PB13/14/15）、`c6000_vspi`、SPI2 5.25 MHz 初始化及 `HR_C6000` 的 LC/AMBE/状态 API 已加入；`dmrMode()` 已按 OpenGD77 `SetDMR`/`InitDigitalDmrRx` 调整。
+   - M1 已加入 `HR_C6000_DMR_UV3x0.cpp` 的 EXTI0/1/2 + worker 接收状态机、`CONFIG_DMR`、`OpMode_DMR`、RTX/UI 接入和 `DMR?`/`DMRRST` VCOM 调试。**尚未上机验证**；TX、AMBE 语音、呼叫过滤、完整 CPS/LastHeard UI 仍待后续阶段。驱动侧 API 仍在互斥锁 + 位操作下工作，**不能从 ISR 调用**；寄存器序列需要实机确认，未确认前不能发射。
 5. **30 ms 方案**：EXTI0/1/2 只做“清中断 + 事件标记 + 唤醒”，由高优先级 DMR 工作线程完成 C6000 SPI 和时隙状态机；不把 OpenGD77 的 ISR/FreeRTOS 逻辑原样搬进中断。Miosix 下参考 `platform/drivers/backlight/backlight_MDx.c`、`platform/drivers/chSelector/chSelector_UV3x0.c` 的 C++ 符号名 ISR 写法。
 6. **许可**：复用 OpenGD77 自有代码需保留原 BSD 头、版权声明，并记录 2026-12-15 维护者许可；MMDVM 派生模块保持 GPL-2.0-or-later；不得带入 AMBE codec 二进制/原厂固件片段。详细见 §3.6。
 
