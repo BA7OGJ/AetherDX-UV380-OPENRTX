@@ -38,7 +38,16 @@ build_firmware()
 {
     echo "[1/5] Building firmware..."
     command -v meson >/dev/null 2>&1 || {
-        echo "Error: meson is not installed"
+        echo "Error: meson is not installed, so the firmware cannot be rebuilt."
+        echo
+        echo "Remote flashing does not need meson or the ARM toolchain: copy an"
+        echo "already built image and skip --build, for example:"
+        echo "  ./scripts/flash_uv380.sh -f /path/to/openrtx_mduv3x0_wrap"
+        echo
+        echo "To build locally on Debian install at least:"
+        echo "  sudo apt install meson ninja-build build-essential"
+        echo "The ARM firmware also needs the arm-miosix-eabi toolchain, see"
+        echo "https://openrtx.org/#/compiling"
         exit 1
     }
     if [[ -d /opt/arm-miosix-eabi/bin ]]; then
