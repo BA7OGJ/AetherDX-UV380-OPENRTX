@@ -103,6 +103,37 @@ python scripts\dmr_debug.py COM5 --timeout 5 --command "DMR?"
 脚本默认以 115200 8N1 打开串口，发送命令后逐行打印响应，遇到
 `DMR end=1`、`DMR rst=1`、`DMR err=...` 或 AetherDX 提示符时结束。
 
+### 4.1 实时轮询与日志（主机侧）
+
+固件目前没有事件推送；实时日志由主机脚本周期性发送 `DMR?` 实现，不需要
+重新编译或刷写固件。每个周期打印一行摘要，`--log` 则把完整快照按 JSONL
+（每行一个 JSON 对象，带本地 ISO 时间戳）写入文件并立即刷新。
+
+```powershell
+# 每 0.25 秒轮询，Ctrl+C 结束
+python scripts\dmr_debug.py COM8 --watch
+
+# 200 ms 轮询并记录 JSONL
+python scripts\dmr_debug.py COM8 --watch --interval 0.2 --log dmr.log
+
+# 先清零，再开始连续记录
+python scripts\dmr_debug.py COM8 --rst --watch --log dmr.log
+
+# 只取 N 个快照
+python scripts\dmr_debug.py COM8 --watch --count 10
+```
+
+- `--watch` 时只轮询 `DMR?`，不能同时指定其他 `--command`；`--rst` 是例外，
+  它会先发送一次 `DMRRST`。
+- `--log FILE` 每次运行覆盖该文件；JSONL 字段与 `DMR?` 的键相同，数值字段
+  （`running`、`synced`、`src`、`dst`、`ts_count`、`sys_count`、`lc_count` 等）
+  写成数字，`lc` 保持 24 位十六进制字符串。
+- 控制台摘要包含 `mode=模式/状态`、`run`、`sync`、`valid`、`active`、`type`、
+  `cc`、`ts`、`src`、`dst`、`lc`（LC 计数）、`ts_int`、`sys_int`、`crc`、`syncerr`。
+- 这是**快照轮询**日志，不是逐帧硬件事件流：如果两次轮询之间发生过简短
+  事件，只能从累计计数和最后一次 LC 看出变化；需要逐帧事件队列时可以再在
+  固件里增加推送。
+
 ### 推荐调试流程
 
 1. 电台切到 DMR 模式并让接收引擎运行。
