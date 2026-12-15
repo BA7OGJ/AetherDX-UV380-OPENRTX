@@ -173,6 +173,18 @@ endif
 git_version  = '"AetherDX '+r.stdout().strip()+'"'
 openrtx_def += {'GIT_VERSION': git_version}
 
+# Version shown on the boot splash. Regenerated on every build so that each
+# test firmware reports the revision it was actually built from.
+gen_version = find_program('scripts/gen_version.py')
+version_src = custom_target('version_src',
+                            output : 'version.c',
+                            command : [gen_version,
+                                       meson.project_source_root(),
+                                       meson.project_version(),
+                                       '@OUTPUT@'],
+                            build_always_stale : true)
+openrtx_src += [version_src]
+
 ##
 ## --------------------- Family-dependent source files -------------------------
 ##

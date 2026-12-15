@@ -68,6 +68,7 @@
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
 #include "core/messages.h"
+#include "core/version.h"
 
 /* UI main screen functions, their implementation is in "ui_main.c" */
 extern void _ui_drawMainBackground();
@@ -1482,19 +1483,25 @@ void ui_drawSplashScreen()
     #if CONFIG_SCREEN_HEIGHT > 64
     static const point_t    logo_orig = {0, (CONFIG_SCREEN_HEIGHT / 2) - 20};
     static const point_t    sub_orig  = {0, (CONFIG_SCREEN_HEIGHT / 2) + 2};
+    static const point_t    ver_orig  = {0, (CONFIG_SCREEN_HEIGHT / 2) + 24};
     static const point_t    call_orig = {0, CONFIG_SCREEN_HEIGHT - 8};
     static const fontSize_t logo_font = FONT_SIZE_12PT;
     static const fontSize_t call_font = FONT_SIZE_8PT;
+    static const fontSize_t ver_font  = FONT_SIZE_6PT;
     #else
     static const point_t    logo_orig = {0, 19};
     static const point_t    sub_orig  = {0, 32};
+    static const point_t    ver_orig  = {0, 42};
     static const point_t    call_orig = {0, CONFIG_SCREEN_HEIGHT - 8};
     static const fontSize_t logo_font = FONT_SIZE_8PT;
     static const fontSize_t call_font = FONT_SIZE_6PT;
+    static const fontSize_t ver_font  = FONT_SIZE_5PT;
     #endif
 
     gfx_print(logo_orig, logo_font, TEXT_ALIGN_CENTER, yellow_fab413, "AetherDX");
     gfx_print(sub_orig,  call_font, TEXT_ALIGN_CENTER, color_white, "for UV380");
+    gfx_print(ver_orig,  ver_font,  TEXT_ALIGN_CENTER, color_white, "%s",
+              aetherdxVersion);
     gfx_print(call_orig, call_font, TEXT_ALIGN_CENTER, color_white, state.settings.callsign);
 
     vp_announceSplashScreen();
