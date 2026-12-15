@@ -738,8 +738,21 @@ static int _ui_getAprsValueName(char *buf, uint8_t max_len, uint8_t index)
             break;
 
         case APRS_COMMENT:
-            sniprintf(buf, max_len, "%s", last_state.settings.aprsComment);
+        {
+            /*
+             * The value shares the row with the "Comment" label. Keep it
+             * within roughly ten characters so the two cannot overlap.
+             */
+            const char *comment = last_state.settings.aprsComment;
+
+            if(comment[0] == '\0')
+                sniprintf(buf, max_len, "None");
+            else if(strlen(comment) <= 10)
+                sniprintf(buf, max_len, "%s", comment);
+            else
+                sniprintf(buf, max_len, "%.9s...", comment);
             break;
+        }
 
         case APRS_BEACON:
         {
@@ -798,18 +811,23 @@ static int _ui_getAprsValueName(char *buf, uint8_t max_len, uint8_t index)
  */
 static void _ui_getAprsGpsString(char *buf, const size_t len)
 {
+    /*
+     * Keep this string short: it shares the frequency line, and the full
+     * "GPS: no module" wording would collide with the frequency on the
+     * 160 pixel wide display.
+     */
     if(!last_state.gpsDetected)
     {
-        sniprintf(buf, len, "GPS: no module");
+        sniprintf(buf, len, "No GPS");
     }
     else if(!last_state.settings.gps_enabled)
     {
-        sniprintf(buf, len, "GPS: off");
+        sniprintf(buf, len, "GPS off");
     }
     else if((last_state.gps_data.fix_quality == FIX_QUALITY_NO_FIX) ||
             (last_state.gps_data.fix_quality == FIX_QUALITY_ESTIMATED))
     {
-        sniprintf(buf, len, "GPS: no fix");
+        sniprintf(buf, len, "No fix");
     }
     else
     {
@@ -819,7 +837,7 @@ static void _ui_getAprsGpsString(char *buf, const size_t len)
         else if(last_state.gps_data.fix_type == FIX_TYPE_3D)
             type = "3D";
 
-        sniprintf(buf, len, "GPS: %s %u sat", type,
+        sniprintf(buf, len, "GPS %s %u", type,
                   last_state.gps_data.satellites_tracked);
     }
 }
@@ -835,9 +853,10 @@ void _ui_drawMenuAprs(ui_state_t* ui_state)
     freq_t freq = platform_getPttStatus() ? last_state.channel.tx_frequency
                                           : last_state.channel.rx_frequency;
     char freq_str[16] = { 0 };
-    sniprintf(freq_str, sizeof(freq_str), "%03lu.%05lu",
+    /* Three decimals are enough here and leave room for the GPS status. */
+    sniprintf(freq_str, sizeof(freq_str), "%03lu.%03lu",
               (unsigned long)(freq / 1000000lu),
-              (unsigned long)((freq % 1000000lu) / 10lu));
+              (unsigned long)((freq % 1000000lu) / 1000lu));
 
     const char *mode_str = "--";
     if(last_state.channel.mode == OPMODE_FM)
