@@ -14,6 +14,9 @@
 #include "core/version.h"
 #include "drivers/usb_vcom.h"
 #include "interfaces/delays.h"
+#ifdef CONFIG_DMR
+#include "interfaces/dmr.h"
+#endif
 #include "protocols/APRS/aprs_rx_store.h"
 #include "rtx/rtx.h"
 #include <atomic>
@@ -153,6 +156,162 @@ static const char *opStatusName(const uint8_t opStatus)
             return "UNKNOWN";
     }
 }
+
+#ifdef CONFIG_DMR
+/**
+ * Return the printable name of an rtx operating mode.
+ *
+ * @param opMode: operating mode value.
+ * @return mode name.
+ */
+static const char *opModeName(const uint8_t opMode)
+{
+    switch (opMode) {
+        case OPMODE_NONE:
+            return "NONE";
+        case OPMODE_FM:
+            return "FM";
+        case OPMODE_DMR:
+            return "DMR";
+        case OPMODE_M17:
+            return "M17";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+/**
+ * Return the printable name of a DMR call type.
+ *
+ * @param callType: call type value.
+ * @return call type name.
+ */
+static const char *dmrCallTypeName(const uint8_t callType)
+{
+    switch (callType) {
+        case DMR_CALL_NONE:
+            return "NONE";
+        case DMR_CALL_GROUP:
+            return "GROUP";
+        case DMR_CALL_PRIVATE:
+            return "PRIVATE";
+        case DMR_CALL_ALL:
+            return "ALL";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+/**
+ * Format a link control word as lowercase hexadecimal.
+ *
+ * @param dst: destination buffer, at least length * 2 + 1 bytes.
+ * @param lc: link control bytes.
+ * @param length: number of link control bytes.
+ */
+static void formatLcHex(char *dst, const uint8_t *lc, const size_t length)
+{
+    static const char hex[] = "0123456789abcdef";
+
+    for (size_t i = 0; i < length; i++) {
+        dst[i * 2] = hex[(lc[i] >> 4) & 0x0f];
+        dst[i * 2 + 1] = hex[lc[i] & 0x0f];
+    }
+
+    dst[length * 2] = '\0';
+}
+
+/**
+ * Send the DMR debug snapshot.
+ */
+static void sendDmrSnapshot(void)
+{
+    struct dmrEngineStatus dmrStatus;
+    dmrEngineGetStatus(&dmrStatus);
+
+    const rtxStatus_t *status = rtx_getStatus();
+    char lc[(DMR_ENGINE_LC_SIZE * 2) + 1];
+    formatLcHex(lc, dmrStatus.lc, DMR_ENGINE_LC_SIZE);
+
+    if (emitLine("DMR fw=%s\r\n", aetherdxVersion) == false)
+        return;
+
+    if (emitLine("DMR op_status=%s\r\n",
+                 opStatusName(status->opStatus)) == false)
+        return;
+
+    if (emitLine("DMR op_mode=%s\r\n",
+                 opModeName(status->opMode)) == false)
+        return;
+
+    if (emitLine("DMR running=%d\r\n", dmrStatus.running ? 1 : 0) == false)
+        return;
+
+    if (emitLine("DMR synced=%d\r\n", dmrStatus.synced ? 1 : 0) == false)
+        return;
+
+    if (emitLine("DMR call_valid=%d\r\n", dmrStatus.callValid ? 1 : 0)
+        == false)
+        return;
+
+    if (emitLine("DMR call_active=%d\r\n", dmrStatus.callActive ? 1 : 0)
+        == false)
+        return;
+
+    if (emitLine("DMR call_type=%s\r\n",
+                 dmrCallTypeName(dmrStatus.callType)) == false)
+        return;
+
+    if (emitLine("DMR color_code=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.colorCode)) == false)
+        return;
+
+    if (emitLine("DMR time_slot=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.timeSlot)) == false)
+        return;
+
+    if (emitLine("DMR src=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.sourceId)) == false)
+        return;
+
+    if (emitLine("DMR dst=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.destinationId)) == false)
+        return;
+
+    if (emitLine("DMR lc=%s\r\n", lc) == false)
+        return;
+
+    if (emitLine("DMR ts_count=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.timeslotCount))
+        == false)
+        return;
+
+    if (emitLine("DMR sys_count=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.sysCount)) == false)
+        return;
+
+    if (emitLine("DMR lc_count=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.lcCount)) == false)
+        return;
+
+    if (emitLine("DMR crc_errors=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.crcErrorCount))
+        == false)
+        return;
+
+    if (emitLine("DMR sync_errors=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.syncErrorCount))
+        == false)
+        return;
+
+    if (emitLine("DMR last_update_ms=%lu\r\n",
+                 static_cast<unsigned long>(dmrStatus.lastUpdateMs))
+        == false)
+        return;
+
+    emitLine("DMR end=1\r\n");
+}
+#endif
 
 /**
  * Send the APRS debug snapshot.
@@ -298,6 +457,22 @@ static void handleCommand(const char *line)
 
     if (std::strncmp(line, "APRS", 4) == 0)
         emitLine("APRS err=unknown\r\n");
+
+#ifdef CONFIG_DMR
+    if (std::strcmp(line, "DMR?") == 0) {
+        sendDmrSnapshot();
+        return;
+    }
+
+    if (std::strcmp(line, "DMRRST") == 0) {
+        dmrEngineResetStats();
+        emitLine("DMR rst=1\r\n");
+        return;
+    }
+
+    if (std::strncmp(line, "DMR", 3) == 0)
+        emitLine("DMR err=unknown\r\n");
+#endif
 }
 
 /**

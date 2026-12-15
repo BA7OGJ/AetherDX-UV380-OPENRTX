@@ -18,7 +18,9 @@ extern "C" {
  * Start the APRS USB debug thread.
  *
  * The thread polls the USB virtual COM port for the "APRS?" snapshot and
- * "APRSRST" reset commands. It never blocks the rtx or UI threads.
+ * "APRSRST" reset commands. When CONFIG_DMR is defined it also handles the
+ * "DMR?" snapshot and "DMRRST" reset commands. It never blocks the rtx or UI
+ * threads.
  */
 void aprsDebugInit(void);
 
