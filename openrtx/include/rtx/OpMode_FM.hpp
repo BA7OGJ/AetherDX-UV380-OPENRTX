@@ -10,9 +10,6 @@
 #include "core/audio_path.h"
 #include "hwconfig.h"
 #include "OpMode.hpp"
-#ifdef CONFIG_APRS
-#include "protocols/APRS/AprsRx.hpp"
-#endif
 
 /**
  * Specialisation of the OpMode class for the management of analog FM operating
@@ -100,20 +97,13 @@ private:
     void updateBeacon(rtxStatus_t *const status);
 
 #ifdef CONFIG_APRS
-    /** Open the APRS receive audio stream, if not already open. */
-    void startAprsRx();
-
-    /** Close the APRS receive audio stream and reset the decoder. */
-    void stopAprsRx();
-
     /**
-     * Advance the APRS receiver, decoding and storing completed packets.
+     * Publish whether the APRS receiver should be sampling, without blocking
+     * the rtx thread. The dedicated worker owns the audio stream.
      *
      * @param status: pointer to the current RTX status.
      */
     void updateAprsRx(rtxStatus_t *const status);
-
-    aprs::AprsRx aprsReceiver; ///< AFSK1200 receiver and packet parser.
 #endif
 
     bool   rfSqlOpen;   ///< Flag for RF squelch status (analog squelch).

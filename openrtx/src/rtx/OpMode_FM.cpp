@@ -18,8 +18,10 @@
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "core/state.h"
 #include "core/gps.h"
+#include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <pthread.h>
 
 #ifndef CONFIG_APRS_SSID
 #define CONFIG_APRS_SSID 0
@@ -63,9 +65,20 @@ static size_t  beaconLength = 0;
 static constexpr uint32_t APRS_RX_SAMPLE_RATE = 9600;
 static constexpr size_t APRS_RX_BLOCK_SAMPLES = 288;
 static stream_sample_t aprsRxBuffer[2 * APRS_RX_BLOCK_SAMPLES];
-static streamId aprsRxStream = -1;
-static pathId aprsRxPath = -1;
-static bool aprsRxActive = false;
+
+/*
+ * The audio input stream is intentionally owned by a dedicated low-priority
+ * thread: inputStream_getData() waits for the DMA half-buffer and must never
+ * block the rtx thread, which also has to service PTT and the squelch.
+ */
+static constexpr uint32_t APRS_RX_THREAD_STACK = 4096;
+static constexpr uint32_t APRS_RX_IDLE_MS = 10;
+static std::atomic<bool> aprsRxWant(false);
+static std::atomic<bool> aprsRxThreadStarted(false);
+static pthread_t aprsRxThread;
+static streamId aprsRxWorkerStream = -1;
+static pathId aprsRxWorkerPath = -1;
+static aprs::AprsRx aprsRxReceiver;
 
 /**
  * Store a decoded APRS packet for the user interface.
@@ -93,6 +106,118 @@ static void storeAprsPacket(const aprs::AprsPacket &packet)
     record.latitude = packet.latitude;
     record.longitude = packet.longitude;
     aprsRxStorePush(&record);
+}
+
+/**
+ * Close the APRS audio input and reset the decoder.
+ *
+ * Only the APRS receive worker calls this function.
+ */
+static void aprsRxWorkerClose()
+{
+    const bool wasOpen = (aprsRxWorkerStream >= 0) ||
+                         (aprsRxWorkerPath > 0);
+
+    if (aprsRxWorkerStream >= 0)
+    {
+        audioStream_terminate(aprsRxWorkerStream);
+        aprsRxWorkerStream = -1;
+    }
+
+    if (aprsRxWorkerPath > 0)
+    {
+        audioPath_release(aprsRxWorkerPath);
+        aprsRxWorkerPath = -1;
+    }
+
+    if (wasOpen)
+        aprsRxReceiver.reset();
+}
+
+/**
+ * APRS receive worker.
+ *
+ * It owns the audio input stream and may block waiting for samples. The rtx
+ * thread only publishes aprsRxWant and is never blocked by the DMA sync.
+ */
+static void *aprsRxWorkerEntry(void *arg)
+{
+    (void) arg;
+
+    while (true)
+    {
+        if (aprsRxWant.load(std::memory_order_acquire) == false)
+        {
+            aprsRxWorkerClose();
+            sleepFor(0, APRS_RX_IDLE_MS);
+            continue;
+        }
+
+        if (aprsRxWorkerStream < 0)
+        {
+            aprsRxWorkerPath = audioPath_request(SOURCE_RTX, SINK_MCU,
+                                                  PRIO_RX);
+            if (aprsRxWorkerPath <= 0)
+            {
+                aprsRxWorkerPath = -1;
+                sleepFor(0, APRS_RX_IDLE_MS);
+                continue;
+            }
+
+            aprsRxWorkerStream = audioStream_start(
+                aprsRxWorkerPath, aprsRxBuffer, 2 * APRS_RX_BLOCK_SAMPLES,
+                APRS_RX_SAMPLE_RATE, STREAM_INPUT | BUF_CIRC_DOUBLE);
+            if (aprsRxWorkerStream < 0)
+            {
+                audioPath_release(aprsRxWorkerPath);
+                aprsRxWorkerPath = -1;
+                aprsRxWorkerStream = -1;
+                sleepFor(0, APRS_RX_IDLE_MS);
+                continue;
+            }
+
+            aprsRxReceiver.reset();
+        }
+
+        dataBlock_t block = inputStream_getData(aprsRxWorkerStream);
+
+        /* TX or disabling may have arrived while waiting for the block. */
+        if (aprsRxWant.load(std::memory_order_acquire) == false)
+            continue;
+
+        if (block.data == nullptr)
+        {
+            aprsRxWorkerClose();
+            sleepFor(0, APRS_RX_IDLE_MS);
+            continue;
+        }
+
+        aprsRxReceiver.update(block);
+
+        aprs::AprsPacket packet;
+        while (aprsRxReceiver.getPacket(packet))
+            storeAprsPacket(packet);
+    }
+
+    return nullptr;
+}
+
+/**
+ * Start the APRS receive worker once, on the first FM enable.
+ */
+static void aprsRxWorkerStart()
+{
+    if (aprsRxThreadStarted.load(std::memory_order_acquire))
+        return;
+
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, APRS_RX_THREAD_STACK);
+
+    if (pthread_create(&aprsRxThread, &attr, aprsRxWorkerEntry, nullptr) == 0)
+        aprsRxThreadStarted.store(true, std::memory_order_release);
+
+    pthread_attr_destroy(&attr);
 }
 #endif
 
@@ -145,8 +270,8 @@ void OpMode_FM::enable()
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
-    aprsRxActive = false;
-    aprsReceiver.reset();
+    aprsRxWant.store(false, std::memory_order_release);
+    aprsRxWorkerStart();
     #endif
 }
 
@@ -160,8 +285,7 @@ void OpMode_FM::disable()
     toneGen_afskStop();
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
-    stopAprsRx();
-    aprsRxActive = false;
+    aprsRxWant.store(false, std::memory_order_release);
     #endif
 
     audioPath_release(rxAudioPath);
@@ -371,78 +495,15 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
 #endif
 
 #ifdef CONFIG_APRS
-void OpMode_FM::startAprsRx()
-{
-    if (aprsRxStream >= 0)
-        return;
-
-    aprsRxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
-    if (aprsRxPath <= 0)
-    {
-        aprsRxPath = -1;
-        return;
-    }
-
-    aprsRxStream = audioStream_start(aprsRxPath, aprsRxBuffer,
-                                     2 * APRS_RX_BLOCK_SAMPLES,
-                                     APRS_RX_SAMPLE_RATE,
-                                     STREAM_INPUT | BUF_CIRC_DOUBLE);
-    if (aprsRxStream < 0)
-    {
-        audioPath_release(aprsRxPath);
-        aprsRxPath = -1;
-        aprsRxStream = -1;
-        return;
-    }
-
-    aprsReceiver.reset();
-}
-
-void OpMode_FM::stopAprsRx()
-{
-    const bool wasOpen = (aprsRxStream >= 0) || (aprsRxPath > 0);
-
-    if (aprsRxStream >= 0)
-    {
-        audioStream_terminate(aprsRxStream);
-        aprsRxStream = -1;
-    }
-
-    if (aprsRxPath > 0)
-    {
-        audioPath_release(aprsRxPath);
-        aprsRxPath = -1;
-    }
-
-    if (wasOpen)
-        aprsReceiver.reset();
-}
-
 void OpMode_FM::updateAprsRx(rtxStatus_t *const status)
 {
-    aprsRxActive = false;
+    const bool want = (status->opStatus == RX) &&
+                      (state.settings.aprsRxEnabled != 0);
 
-    if ((status->opStatus != RX) ||
-        (state.settings.aprsRxEnabled == 0))
-    {
-        stopAprsRx();
-        return;
-    }
+    aprsRxWant.store(want, std::memory_order_release);
 
-    startAprsRx();
-    if (aprsRxStream < 0)
-        return;
-
-    dataBlock_t block = inputStream_getData(aprsRxStream);
-    if (block.data == nullptr)
-        return;
-
-    aprsRxActive = true;
-    aprsReceiver.update(block);
-
-    aprs::AprsPacket packet;
-    while (aprsReceiver.getPacket(packet))
-        storeAprsPacket(packet);
+    if (want)
+        aprsRxWorkerStart();
 }
 #endif
 
@@ -568,14 +629,9 @@ void OpMode_FM::update(rtxStatus_t *const status, const bool newCfg)
             break;
     }
 
-    // Sleep thread for 30ms for 33Hz update rate. When the APRS receiver
-    // is streaming, its 30 ms double buffer read already paces the loop.
-    #ifdef CONFIG_APRS
-    if (aprsRxActive == false)
-        sleepFor(0u, 30u);
-    #else
+    // Sleep thread for 30ms for 33Hz update rate. APRS sampling is performed
+    // by its own thread, so the rtx thread never waits for the DMA buffer.
     sleepFor(0u, 30u);
-    #endif
 }
 
 bool OpMode_FM::rxSquelchOpen()
