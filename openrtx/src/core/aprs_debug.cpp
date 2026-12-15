@@ -1,0 +1,427 @@
+/*
+ * SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+#include "hwconfig.h"
+#include "core/aprs_debug.h"
+
+#if defined(CONFIG_APRS) && defined(CONFIG_APRS_DEBUG)
+
+#include "core/state.h"
+#include "core/threads.h"
+#include "core/version.h"
+#include "drivers/usb_vcom.h"
+#include "interfaces/delays.h"
+#include "protocols/APRS/aprs_rx_store.h"
+#include "rtx/rtx.h"
+#include <atomic>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <pthread.h>
+
+/** Maximum length of a command line, excluding the terminator. */
+static constexpr size_t DEBUG_COMMAND_LEN = 32;
+
+/** Size of the buffer used to format one response line. */
+static constexpr size_t DEBUG_LINE_LEN = 192;
+
+/** Size of one USB CDC bulk packet. */
+static constexpr size_t VCOM_PACKET_SIZE = 64;
+
+/** Length of the truncated last packet source field. */
+static constexpr size_t LAST_SOURCE_LEN = 16;
+
+/** Length of the truncated last packet information field. */
+static constexpr size_t LAST_INFO_LEN = 80;
+
+/** Stack size of the debug thread. */
+static constexpr uint32_t DEBUG_THREAD_STACK = 3072;
+
+/** Poll interval while no command is pending, in milliseconds. */
+static constexpr uint32_t DEBUG_POLL_MS = 20;
+
+static std::atomic<bool> rxThreadStarted(false);
+static std::atomic<bool> rxWant(false);
+static std::atomic<int32_t> rxStream(-1);
+static std::atomic<int32_t> rxPath(-1);
+static std::atomic<int32_t> rxPathStatus(-1);
+static std::atomic<uint32_t> rxOpenErrors(0);
+static std::atomic<uint32_t> rxReadErrors(0);
+static std::atomic<uint32_t> rxSamples(0);
+static std::atomic<uint32_t> rxBlocks(0);
+static std::atomic<int16_t> rxMin(0);
+static std::atomic<int16_t> rxMax(0);
+static std::atomic<int16_t> rxRms(0);
+static std::atomic<uint32_t> rxDecoded(0);
+static std::atomic<bool> rxCarrier(false);
+
+/**
+ * Write one buffer to VCOM, split into USB CDC packets.
+ *
+ * @param data: data to write.
+ * @param length: number of bytes to write.
+ * @return true on success, false on VCOM write failure.
+ */
+static bool writeAll(const char *data, const size_t length)
+{
+    size_t offset = 0;
+
+    while (offset < length) {
+        size_t chunk = length - offset;
+        if (chunk > VCOM_PACKET_SIZE)
+            chunk = VCOM_PACKET_SIZE;
+
+        const ssize_t written = vcom_writeBlock(data + offset, chunk);
+        if (written != static_cast<ssize_t>(chunk))
+            return false;
+
+        offset += chunk;
+    }
+
+    return true;
+}
+
+/**
+ * Format and write one response line.
+ *
+ * @param format: printf-style format string.
+ * @return true on success, false on formatting or write failure.
+ */
+static bool emitLine(const char *format, ...)
+{
+    char line[DEBUG_LINE_LEN];
+
+    va_list args;
+    va_start(args, format);
+    const int length = std::vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+
+    if ((length < 0) || (static_cast<size_t>(length) >= sizeof(line)))
+        return false;
+
+    return writeAll(line, static_cast<size_t>(length));
+}
+
+/**
+ * Copy a string replacing non-printable characters and truncating it.
+ *
+ * @param dst: destination buffer.
+ * @param dstSize: size of the destination buffer.
+ * @param src: source string.
+ * @param maxLen: maximum number of source characters to copy.
+ */
+static void sanitize(char *dst, const size_t dstSize, const char *src,
+                     const size_t maxLen)
+{
+    size_t limit = maxLen;
+
+    if (limit > (dstSize - 1))
+        limit = dstSize - 1;
+
+    size_t i = 0;
+    while ((i < limit) && (src[i] != '\0')) {
+        const unsigned char c = static_cast<unsigned char>(src[i]);
+        if ((c >= 32) && (c <= 126))
+            dst[i] = static_cast<char>(c);
+        else
+            dst[i] = '.';
+        i++;
+    }
+
+    dst[i] = '\0';
+}
+
+/**
+ * Return the printable name of an rtx operating status.
+ *
+ * @param opStatus: operating status value.
+ * @return status name.
+ */
+static const char *opStatusName(const uint8_t opStatus)
+{
+    switch (opStatus) {
+        case OFF:
+            return "OFF";
+        case RX:
+            return "RX";
+        case TX:
+            return "TX";
+        default:
+            return "UNKNOWN";
+    }
+}
+
+/**
+ * Send the APRS debug snapshot.
+ */
+static void sendSnapshot(void)
+{
+    const rtxStatus_t *status = rtx_getStatus();
+    const bool squelch = rtx_rxSquelchOpen();
+    const uint8_t storeCount = aprsRxStoreCount();
+    struct aprsRxRecord record;
+    const bool haveRecord = aprsRxStoreGet(0, &record);
+
+    char source[LAST_SOURCE_LEN];
+    char info[LAST_INFO_LEN];
+    source[0] = '\0';
+    info[0] = '\0';
+    if (haveRecord) {
+        sanitize(source, sizeof(source), record.source, sizeof(source) - 1);
+        sanitize(info, sizeof(info), record.info, sizeof(info) - 1);
+    }
+
+    if (emitLine("APRS fw=%s\r\n", aetherdxVersion) == false)
+        return;
+
+    if (emitLine("APRS aprs_en=%lu\r\n",
+                 static_cast<unsigned long>(state.settings.aprsRxEnabled))
+        == false)
+        return;
+
+    if (emitLine("APRS op_status=%s\r\n",
+                 opStatusName(status->opStatus)) == false)
+        return;
+
+    if (emitLine("APRS worker_started=%d\r\n",
+                 rxThreadStarted.load(std::memory_order_relaxed) ? 1 : 0)
+        == false)
+        return;
+
+    if (emitLine("APRS want=%d\r\n",
+                 rxWant.load(std::memory_order_relaxed) ? 1 : 0) == false)
+        return;
+
+    if (emitLine("APRS stream=%ld\r\n",
+                 static_cast<long>(rxStream.load(std::memory_order_relaxed)))
+        == false)
+        return;
+
+    if (emitLine("APRS path=%ld\r\n",
+                 static_cast<long>(rxPath.load(std::memory_order_relaxed)))
+        == false)
+        return;
+
+    if (emitLine("APRS path_status=%ld\r\n",
+                 static_cast<long>(
+                     rxPathStatus.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS open_errors=%lu\r\n",
+                 static_cast<unsigned long>(
+                     rxOpenErrors.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS read_errors=%lu\r\n",
+                 static_cast<unsigned long>(
+                     rxReadErrors.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS samples=%lu\r\n",
+                 static_cast<unsigned long>(
+                     rxSamples.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS blocks=%lu\r\n",
+                 static_cast<unsigned long>(
+                     rxBlocks.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS audio_min=%d\r\n",
+                 static_cast<int>(rxMin.load(std::memory_order_relaxed)))
+        == false)
+        return;
+
+    if (emitLine("APRS audio_max=%d\r\n",
+                 static_cast<int>(rxMax.load(std::memory_order_relaxed)))
+        == false)
+        return;
+
+    if (emitLine("APRS audio_rms=%d\r\n",
+                 static_cast<int>(rxRms.load(std::memory_order_relaxed)))
+        == false)
+        return;
+
+    if (emitLine("APRS decoded=%lu\r\n",
+                 static_cast<unsigned long>(
+                     rxDecoded.load(std::memory_order_relaxed))) == false)
+        return;
+
+    if (emitLine("APRS carrier=%d\r\n",
+                 rxCarrier.load(std::memory_order_relaxed) ? 1 : 0) == false)
+        return;
+
+    if (emitLine("APRS store=%lu\r\n",
+                 static_cast<unsigned long>(storeCount)) == false)
+        return;
+
+    if (emitLine("APRS rssi=%ld\r\n",
+                 static_cast<long>(rtx_getRssi())) == false)
+        return;
+
+    if (emitLine("APRS squelch=%d\r\n", squelch ? 1 : 0) == false)
+        return;
+
+    if (emitLine("APRS sql_level=%lu\r\n",
+                 static_cast<unsigned long>(status->sqlLevel)) == false)
+        return;
+
+    if (emitLine("APRS last_source=%s\r\n", source) == false)
+        return;
+
+    if (emitLine("APRS last_info=%s\r\n", info) == false)
+        return;
+
+    emitLine("APRS end=1\r\n");
+}
+
+/**
+ * Execute one received command line.
+ *
+ * @param line: NUL terminated command line.
+ */
+static void handleCommand(const char *line)
+{
+    if (std::strcmp(line, "APRS?") == 0) {
+        sendSnapshot();
+        return;
+    }
+
+    if (std::strcmp(line, "APRSRST") == 0) {
+        aprsDebugReset();
+        emitLine("APRS rst=1\r\n");
+        return;
+    }
+
+    if (std::strncmp(line, "APRS", 4) == 0)
+        emitLine("APRS err=unknown\r\n");
+}
+
+/**
+ * APRS USB debug thread.
+ */
+static void *debugThreadEntry(void *arg)
+{
+    (void) arg;
+
+    char line[DEBUG_COMMAND_LEN];
+    size_t lineLength = 0;
+    bool overflow = false;
+    uint8_t buffer[VCOM_PACKET_SIZE];
+
+    while (true) {
+        const ssize_t received = vcom_readBlock(buffer, sizeof(buffer));
+
+        for (ssize_t i = 0; i < received; i++) {
+            const char c = static_cast<char>(buffer[i]);
+
+            if ((c == '\r') || (c == '\n')) {
+                if ((overflow == false) && (lineLength > 0)) {
+                    line[lineLength] = '\0';
+                    handleCommand(line);
+                }
+                lineLength = 0;
+                overflow = false;
+            }
+            else if ((c >= 32) && (c <= 126)) {
+                if (lineLength < (sizeof(line) - 1))
+                    line[lineLength++] = c;
+                else
+                    overflow = true;
+            }
+            else {
+                lineLength = 0;
+                overflow = false;
+            }
+        }
+
+        sleepFor(0, DEBUG_POLL_MS);
+    }
+
+    return nullptr;
+}
+
+void aprsDebugInit(void)
+{
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, DEBUG_THREAD_STACK);
+
+    #ifdef _MIOSIX
+    struct sched_param param;
+    param.sched_priority = THREAD_PRIO_LOW;
+    pthread_attr_setschedparam(&attr, &param);
+    #endif
+
+    pthread_t thread;
+    pthread_create(&thread, &attr, debugThreadEntry, nullptr);
+    pthread_attr_destroy(&attr);
+}
+
+void aprsDebugPublishRxThread(const bool started)
+{
+    rxThreadStarted.store(started, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxWant(const bool want)
+{
+    rxWant.store(want, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxStream(const int32_t stream, const int32_t path,
+                              const int32_t pathStatus)
+{
+    rxStream.store(stream, std::memory_order_relaxed);
+    rxPath.store(path, std::memory_order_relaxed);
+    rxPathStatus.store(pathStatus, std::memory_order_relaxed);
+
+    if (stream < 0)
+        rxCarrier.store(false, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxOpenError(void)
+{
+    rxOpenErrors.fetch_add(1, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxReadError(void)
+{
+    rxReadErrors.fetch_add(1, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxBlock(const uint32_t samples, const int16_t min,
+                             const int16_t max, const int16_t rms,
+                             const bool carrier)
+{
+    rxSamples.fetch_add(samples, std::memory_order_relaxed);
+    rxBlocks.fetch_add(1, std::memory_order_relaxed);
+    rxMin.store(min, std::memory_order_relaxed);
+    rxMax.store(max, std::memory_order_relaxed);
+    rxRms.store(rms, std::memory_order_relaxed);
+    rxCarrier.store(carrier, std::memory_order_relaxed);
+}
+
+void aprsDebugPublishRxPacket(void)
+{
+    rxDecoded.fetch_add(1, std::memory_order_relaxed);
+}
+
+void aprsDebugReset(void)
+{
+    aprsRxStoreClear();
+
+    rxOpenErrors.store(0, std::memory_order_relaxed);
+    rxReadErrors.store(0, std::memory_order_relaxed);
+    rxSamples.store(0, std::memory_order_relaxed);
+    rxBlocks.store(0, std::memory_order_relaxed);
+    rxMin.store(0, std::memory_order_relaxed);
+    rxMax.store(0, std::memory_order_relaxed);
+    rxRms.store(0, std::memory_order_relaxed);
+    rxDecoded.store(0, std::memory_order_relaxed);
+    rxCarrier.store(false, std::memory_order_relaxed);
+}
+
+#endif

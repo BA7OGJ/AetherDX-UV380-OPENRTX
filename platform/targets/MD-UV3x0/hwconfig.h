@@ -46,6 +46,7 @@ extern const struct Adc adc1;
  * and beacon interval are user settings with the values below as defaults.
  */
 #define CONFIG_APRS
+#define CONFIG_APRS_DEBUG
 #define CONFIG_APRS_SSID 9
 #define CONFIG_APRS_CALLSIGN "BA7OGJ"
 #define CONFIG_APRS_STATUS_TEXT "OpenRTX APRS test"

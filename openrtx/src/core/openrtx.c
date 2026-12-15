@@ -15,6 +15,9 @@
 #include "core/threads.h"
 #include "core/state.h"
 #include "core/ui.h"
+#if defined(CONFIG_APRS) && defined(CONFIG_APRS_DEBUG)
+#include "core/aprs_debug.h"
+#endif
 #ifdef PLATFORM_LINUX
 #include <stdlib.h>
 #endif
@@ -58,6 +61,10 @@ void openrtx_init()
     gfx_render();
     sleepFor(0u, 30u);
     display_setBacklightLevel(state.settings.brightness);
+
+    #if defined(CONFIG_APRS) && defined(CONFIG_APRS_DEBUG)
+    aprsDebugInit();
+    #endif
 }
 
 void *openrtx_run(void *arg)

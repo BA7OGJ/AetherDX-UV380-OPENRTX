@@ -15,6 +15,7 @@
 #include "protocols/APRS/AprsBeacon.hpp"
 #include "protocols/APRS/AprsRx.hpp"
 #include "protocols/APRS/aprs_rx_store.h"
+#include "core/aprs_debug.h"
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "core/state.h"
 #include "core/gps.h"
@@ -80,6 +81,155 @@ static streamId aprsRxWorkerStream = -1;
 static pathId aprsRxWorkerPath = -1;
 static aprs::AprsRx aprsRxReceiver;
 
+#ifdef CONFIG_APRS_DEBUG
+/**
+ * Compute the integer square root.
+ *
+ * @param value: value to process.
+ * @return floor(sqrt(value)).
+ */
+static uint32_t isqrt(uint32_t value)
+{
+    uint32_t result = 0;
+    uint32_t bit = 1u << 30;
+
+    while (bit > value)
+        bit >>= 2;
+
+    while (bit != 0)
+    {
+        if (value >= (result + bit))
+        {
+            value -= result + bit;
+            result = (result >> 1) + bit;
+        }
+        else
+        {
+            result >>= 1;
+        }
+
+        bit >>= 2;
+    }
+
+    return result;
+}
+#endif
+
+/**
+ * Publish the worker request flag to the APRS debug interface.
+ *
+ * @param want: true while the receiver should be active.
+ */
+static void aprsRxPublishWant(const bool want)
+{
+#ifdef CONFIG_APRS_DEBUG
+    aprsDebugPublishRxWant(want);
+#else
+    (void) want;
+#endif
+}
+
+/**
+ * Publish the worker thread state to the APRS debug interface.
+ *
+ * @param started: true once the worker thread exists.
+ */
+static void aprsRxPublishStarted(const bool started)
+{
+#ifdef CONFIG_APRS_DEBUG
+    aprsDebugPublishRxThread(started);
+#else
+    (void) started;
+#endif
+}
+
+/**
+ * Publish the worker audio stream and path state to the debug interface.
+ */
+static void aprsRxPublishStream()
+{
+#ifdef CONFIG_APRS_DEBUG
+    int32_t pathStatus = -1;
+
+    if (aprsRxWorkerPath > 0)
+        pathStatus = static_cast<int32_t>(
+            audioPath_getStatus(aprsRxWorkerPath));
+
+    aprsDebugPublishRxStream(static_cast<int32_t>(aprsRxWorkerStream),
+                             static_cast<int32_t>(aprsRxWorkerPath),
+                             pathStatus);
+#endif
+}
+
+/** Record an APRS receive audio open failure. */
+static void aprsRxPublishOpenError()
+{
+#ifdef CONFIG_APRS_DEBUG
+    aprsDebugPublishRxOpenError();
+#endif
+}
+
+/** Record an APRS receive audio read failure. */
+static void aprsRxPublishReadError()
+{
+#ifdef CONFIG_APRS_DEBUG
+    aprsDebugPublishRxReadError();
+#endif
+}
+
+/**
+ * Publish statistics of one received audio block.
+ *
+ * @param block: received baseband audio block.
+ */
+static void aprsRxPublishBlock(const dataBlock_t &block)
+{
+#ifdef CONFIG_APRS_DEBUG
+    int32_t min = 0;
+    int32_t max = 0;
+    uint32_t rms = 0;
+    uint64_t sumSquares = 0;
+    const size_t count = block.len;
+
+    if ((block.data != nullptr) && (count > 0))
+    {
+        min = block.data[0];
+        max = block.data[0];
+
+        for (size_t i = 0; i < count; i++)
+        {
+            const int32_t sample = block.data[i];
+
+            if (sample < min)
+                min = sample;
+            if (sample > max)
+                max = sample;
+
+            sumSquares += static_cast<uint64_t>(
+                static_cast<uint32_t>(sample * sample));
+        }
+
+        rms = isqrt(static_cast<uint32_t>(sumSquares / count));
+    }
+
+    aprsDebugPublishRxBlock(static_cast<uint32_t>(count),
+                            static_cast<int16_t>(min),
+                            static_cast<int16_t>(max),
+                            static_cast<int16_t>(rms),
+                            aprsRxReceiver.carrierDetected());
+#else
+    (void) block;
+#endif
+}
+
+/** Record one decoded APRS packet. */
+static void aprsRxPublishPacket()
+{
+#ifdef CONFIG_APRS_DEBUG
+    aprsDebugPublishRxPacket();
+#endif
+}
+
 /**
  * Store a decoded APRS packet for the user interface.
  *
@@ -131,7 +281,10 @@ static void aprsRxWorkerClose()
     }
 
     if (wasOpen)
+    {
         aprsRxReceiver.reset();
+        aprsRxPublishStream();
+    }
 }
 
 /**
@@ -160,6 +313,8 @@ static void *aprsRxWorkerEntry(void *arg)
             if (aprsRxWorkerPath <= 0)
             {
                 aprsRxWorkerPath = -1;
+                aprsRxPublishOpenError();
+                aprsRxPublishStream();
                 sleepFor(0, APRS_RX_IDLE_MS);
                 continue;
             }
@@ -172,11 +327,14 @@ static void *aprsRxWorkerEntry(void *arg)
                 audioPath_release(aprsRxWorkerPath);
                 aprsRxWorkerPath = -1;
                 aprsRxWorkerStream = -1;
+                aprsRxPublishOpenError();
+                aprsRxPublishStream();
                 sleepFor(0, APRS_RX_IDLE_MS);
                 continue;
             }
 
             aprsRxReceiver.reset();
+            aprsRxPublishStream();
         }
 
         dataBlock_t block = inputStream_getData(aprsRxWorkerStream);
@@ -187,16 +345,21 @@ static void *aprsRxWorkerEntry(void *arg)
 
         if (block.data == nullptr)
         {
+            aprsRxPublishReadError();
             aprsRxWorkerClose();
             sleepFor(0, APRS_RX_IDLE_MS);
             continue;
         }
 
         aprsRxReceiver.update(block);
+        aprsRxPublishBlock(block);
 
         aprs::AprsPacket packet;
         while (aprsRxReceiver.getPacket(packet))
+        {
             storeAprsPacket(packet);
+            aprsRxPublishPacket();
+        }
     }
 
     return nullptr;
@@ -215,7 +378,10 @@ static void aprsRxWorkerStart()
     pthread_attr_setstacksize(&attr, APRS_RX_THREAD_STACK);
 
     if (pthread_create(&aprsRxThread, &attr, aprsRxWorkerEntry, nullptr) == 0)
+    {
         aprsRxThreadStarted.store(true, std::memory_order_release);
+        aprsRxPublishStarted(true);
+    }
 
     pthread_attr_destroy(&attr);
 }
@@ -271,6 +437,7 @@ void OpMode_FM::enable()
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
     aprsRxWant.store(false, std::memory_order_release);
+    aprsRxPublishWant(false);
     aprsRxWorkerStart();
     #endif
 }
@@ -286,6 +453,7 @@ void OpMode_FM::disable()
     beaconState = BEACON_IDLE;
     beaconAutoTicks = 0;
     aprsRxWant.store(false, std::memory_order_release);
+    aprsRxPublishWant(false);
     #endif
 
     audioPath_release(rxAudioPath);
@@ -501,6 +669,7 @@ void OpMode_FM::updateAprsRx(rtxStatus_t *const status)
                       (state.settings.aprsRxEnabled != 0);
 
     aprsRxWant.store(want, std::memory_order_release);
+    aprsRxPublishWant(want);
 
     if (want)
         aprsRxWorkerStart();

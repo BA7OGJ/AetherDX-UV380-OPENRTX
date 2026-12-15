@@ -133,6 +133,34 @@ meson compile -C build_cm4 openrtx_mduv3x0
 > 注意：当前 AetherDX 的 MD-UV380 固件为 APRS 等功能腾出空间，
 > 默认未启用 M17 数字模式。上游 OpenRTX 仍完整保留 M17 支持。
 
+## APRS 接收调试接口
+
+MD-UV380 固件预留了通过 USB CDC（VCOM，`0483:5740`）读取 APRS 接收状态的
+上位机调试接口。电台正常开机并连接 USB 后，Windows 上会出现一个 COM 端口，
+Linux 上通常是 `/dev/ttyACM0`。
+
+使用仓库自带脚本查询：
+
+```bash
+python scripts/aprs_debug.py COM5
+python scripts/aprs_debug.py /dev/ttyACM0
+python scripts/aprs_debug.py COM5 --rst   # 清空收信缓存和计数
+```
+
+串口参数为 115200 8N1。支持的文本命令（以换行结尾）：
+
+- `APRS?`：返回多行 `APRS key=value` 快照，最后一行是 `APRS end=1`
+- `APRSRST`：清空 APRS RX 收信缓存和调试计数
+
+快照中常用字段：`aprs_en`（RX Decode 开关）、`op_status`、`want`（解码线程
+请求）、`worker_started`、`stream`/`path`/`path_status`、`samples`/`blocks`
+（接收样本和块计数）、`audio_min`/`audio_max`/`audio_rms`（最近一块音频电平）、
+`carrier`、`decoded`、`store`、`rssi`、`squelch`、`last_source`、`last_info`。
+
+没有收到包时，先连续查询几次，确认 `samples` 在增长、`stream>=0` 且
+`audio_rms` 非零；如果 `samples` 不增长，问题在音频流/路径而不是 APRS 解码。
+该接口会持续读取 VCOM 输入，调试期间不要同时使用 xmodem 或 M17 串口日志。
+
 ## 免责声明
 
 本项目仅用于科研与业余无线电用途。对于因不当使用本代码而导致的未经授权的发射、
