@@ -55,6 +55,34 @@ set(OPENRTX_ROOT ${CMAKE_CURRENT_LIST_DIR})
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(openrtx)
 
+#
+# Keep the version string in the Zephyr image in sync with Meson builds.
+# The project version is owned by meson.build; gen_version.py applies the
+# same git-describe rules as the Meson target.
+#
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/meson.build" AETHERDX_VERSION_LINE
+     REGEX "^[ \t]*version[ \t]*:")
+if (NOT AETHERDX_VERSION_LINE)
+    message(FATAL_ERROR "Cannot find project version in meson.build")
+endif()
+string(REGEX REPLACE "^[^']*'([^']+)'.*$" "\\1" AETHERDX_PROJECT_VERSION
+       "${AETHERDX_VERSION_LINE}")
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+set(AETHERDX_VERSION_SRC "${CMAKE_CURRENT_BINARY_DIR}/aetherdx_version.c")
+add_custom_target(aetherdx_version_source
+  COMMAND ${Python3_EXECUTABLE}
+          "${CMAKE_CURRENT_LIST_DIR}/scripts/gen_version.py"
+          "${CMAKE_CURRENT_LIST_DIR}" "${AETHERDX_PROJECT_VERSION}"
+          "${AETHERDX_VERSION_SRC}"
+  BYPRODUCTS "${AETHERDX_VERSION_SRC}"
+  COMMENT "Generating AetherDX version source"
+  VERBATIM)
+
+set_source_files_properties("${AETHERDX_VERSION_SRC}"
+                            PROPERTIES GENERATED TRUE)
+
 execute_process(COMMAND git describe --tags --dirty --always
                 OUTPUT_VARIABLE GIT_VER_ID
                 ERROR_QUIET
@@ -111,6 +139,8 @@ target_sources(app
     openrtx/src/core/voicePrompts.c
     openrtx/src/core/voicePromptUtils.c
     openrtx/src/core/voicePromptData.S
+    openrtx/src/core/power.c
+    "${AETHERDX_VERSION_SRC}"
     openrtx/src/core/nvmem_access.c
     openrtx/src/core/messages.c
     openrtx/src/core/data_slicer.c
@@ -162,6 +192,8 @@ target_sources(app
     lib/minmea/minmea.c
     lib/QRCode/qrcode.c
 )
+
+add_dependencies(app aetherdx_version_source)
 
 # The FPUs of the supported targets are mostly single precision only. Without
 # -fsingle-precision-constant the double literals are computed by the software
