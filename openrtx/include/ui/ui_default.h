@@ -84,6 +84,7 @@ enum menuItems
 #ifdef CONFIG_MESSAGES
     M_MESSAGES,
 #endif
+    M_RADIO,
     M_SETTINGS,
     M_INFO,
     M_ABOUT
@@ -116,11 +117,9 @@ enum settingsItems
 #ifdef CONFIG_GPS
     S_GPS,
 #endif
-    S_RADIO,
 #ifdef CONFIG_M17
     S_M17,
 #endif
-    S_FM,
     S_ACCESSIBILITY,
     S_RESET2DEFAULTS,
 };
@@ -140,7 +139,6 @@ enum displayItems
     D_CONTRAST,
 #endif
     D_TIMER,
-    D_BATTERY,
     D_THEME,
 };
 
@@ -164,9 +162,13 @@ enum settingsAccessibilityItems
 
 enum settingsRadioItems
 {
-    R_OFFSET,
-    R_DIRECTION,
-    R_STEP,
+    R_OFFSET = 0,       ///< TX frequency offset from the RX frequency.
+    R_DIRECTION,        ///< Offset direction, positive or negative.
+    R_STEP,             ///< Tuning step.
+    R_CTCSS_TONE,       ///< CTCSS tone frequency.
+    R_CTCSS_TX,         ///< CTCSS encode on transmission.
+    R_CTCSS_RX,         ///< CTCSS decode on reception.
+    R_SQUELCH,          ///< Squelch opening level.
 };
 
 enum settingsM17Items
@@ -248,6 +250,9 @@ typedef struct ui_state_t
     // Time&Date page showing the GPS time synchronisation status
     bool timedate_gps_page;
     bool timedate_gps_synced;
+    // Inbox page: 0 = APRS RX, 1 = DMR RX (reserved), 2 = DMR TX (reserved)
+    uint8_t inbox_page;
+    bool inbox_from_aprs;
     freq_t new_rx_frequency;
     freq_t new_tx_frequency;
     char new_rx_freq_buf[14];

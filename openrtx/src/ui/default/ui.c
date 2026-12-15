@@ -134,8 +134,9 @@ const char *menu_items[] =
     "APRS",
 #endif
 #ifdef CONFIG_MESSAGES
-    "Messages",
+    "Inbox",
 #endif
+    "Radio",
     "Settings",
     "Info",
     "About"
@@ -164,11 +165,9 @@ const char *settings_items[] =
 #ifdef CONFIG_GPS
     "GPS",
 #endif
-    "Radio",
 #ifdef CONFIG_M17
     "M17",
 #endif
-    "FM",
     "Accessibility",
     "Default Settings"
 };
@@ -182,7 +181,6 @@ const char *display_items[] =
     "Contrast",
 #endif
     "Timer",
-    "Battery Icon",
     "Theme",
 };
 
@@ -202,6 +200,10 @@ const char *settings_radio_items[] =
     "Offset",
     "Direction",
     "Step",
+    "CTCSS Tone",
+    "CTCSS TX",
+    "CTCSS RX",
+    "Squelch",
 };
 
 const char * settings_m17_items[] =
@@ -1624,25 +1626,32 @@ void ui_updateFSM(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
-        // If MONI is pressed, activate MACRO functions
+        /*
+         * Side key 1 (MONI) together with FUNC opens the macro menu and keeps
+         * it open for the following key presses. Pressing the same combination
+         * again, ESC or the PTT closes it.
+         */
         bool moniPressed = msg.keys & KEY_MONI;
-        if(moniPressed || macro_latched)
+        bool funcPressed = msg.keys & KEY_F1;
+
+        if(moniPressed && funcPressed)
+        {
+            macro_latched = (macro_latched == false);
+            macro_menu = macro_latched;
+            vp_beep(macro_latched ? BEEP_FUNCTION_LATCH_ON
+                                  : BEEP_FUNCTION_LATCH_OFF, LONG_BEEP);
+            return;
+        }
+
+        if(macro_latched)
         {
             macro_menu = true;
 
-            if(state.settings.macroMenuLatch == 1)
+            if(msg.keys & KEY_ESC)
             {
-                // long press moni on its own latches function.
-                if (moniPressed && msg.long_press && !macro_latched)
-                {
-                    macro_latched = true;
-                    vp_beep(BEEP_FUNCTION_LATCH_ON, LONG_BEEP);
-                }
-                else if (moniPressed && macro_latched)
-                {
-                    macro_latched = false;
-                    vp_beep(BEEP_FUNCTION_LATCH_OFF, LONG_BEEP);
-                }
+                macro_latched = false;
+                macro_menu = false;
+                return;
             }
 
             _ui_fsm_menuMacro(msg, sync_rtx);
@@ -2047,9 +2056,18 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_MESSAGES
                         case M_MESSAGES:
+#ifdef CONFIG_APRS
+                            ui_state.inbox_page = 0;
+                            ui_state.inbox_from_aprs = false;
+                            state.ui_screen = MENU_APRS_RX;
+#else
                             state.ui_screen = MESSAGES_LIST;
+#endif
                             break;
 #endif
+                        case M_RADIO:
+                            state.ui_screen = SETTINGS_RADIO;
+                            break;
                         case M_SETTINGS:
                             state.ui_screen = MENU_SETTINGS;
                             break;
@@ -2274,11 +2292,10 @@ void ui_updateFSM(bool *sync_rtx)
                                     (state.settings.aprsRxEnabled == 0) ? 1 : 0;
                                 break;
                             case APRS_LAST:
-                                if(aprsRxStoreCount() > 0)
-                                {
-                                    ui_state.menu_selected = 0;
-                                    state.ui_screen = MENU_APRS_RX;
-                                }
+                                ui_state.inbox_page = 0;
+                                ui_state.inbox_from_aprs = true;
+                                ui_state.menu_selected = 0;
+                                state.ui_screen = MENU_APRS_RX;
                                 break;
                             case APRS_SEND:
                                 aprs_requestBeacon();
@@ -2293,22 +2310,44 @@ void ui_updateFSM(bool *sync_rtx)
                     }
                 }
                 break;
-            // Received APRS packet viewer
+            // Inbox: APRS receive box, with reserved DMR RX/TX boxes
             case MENU_APRS_RX:
-                if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                if(msg.keys & KEY_ESC)
                 {
-                    if(ui_state.menu_selected > 0)
-                        ui_state.menu_selected -= 1;
+                    if(ui_state.inbox_from_aprs)
+                    {
+                        state.ui_screen = MENU_APRS;
+                        ui_state.menu_selected = APRS_LAST;
+                    }
+                    else
+                    {
+                        _ui_menuBack(MENU_TOP);
+                    }
                 }
-                else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                else if(msg.keys & KEY_LEFT)
                 {
-                    if((ui_state.menu_selected + 1) < aprsRxStoreCount())
-                        ui_state.menu_selected += 1;
+                    if(ui_state.inbox_page > 0)
+                        ui_state.inbox_page -= 1;
+                    ui_state.menu_selected = 0;
                 }
-                else if(msg.keys & KEY_ESC)
+                else if(msg.keys & KEY_RIGHT)
                 {
-                    state.ui_screen = MENU_APRS;
-                    ui_state.menu_selected = APRS_LAST;
+                    if(ui_state.inbox_page < 2)
+                        ui_state.inbox_page += 1;
+                    ui_state.menu_selected = 0;
+                }
+                else if(ui_state.inbox_page == 0)
+                {
+                    if(msg.keys & KEY_UP || msg.keys & KNOB_LEFT)
+                    {
+                        if(ui_state.menu_selected > 0)
+                            ui_state.menu_selected -= 1;
+                    }
+                    else if(msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT)
+                    {
+                        if((ui_state.menu_selected + 1) < aprsRxStoreCount())
+                            ui_state.menu_selected += 1;
+                    }
                 }
                 break;
 #endif
@@ -2353,17 +2392,11 @@ void ui_updateFSM(bool *sync_rtx)
                             state.ui_screen = SETTINGS_GPS;
                             break;
 #endif
-                        case S_RADIO:
-                            state.ui_screen = SETTINGS_RADIO;
-                            break;
 #ifdef CONFIG_M17
                         case S_M17:
                             state.ui_screen = SETTINGS_M17;
                             break;
 #endif
-                        case S_FM:
-                            state.ui_screen = SETTINGS_FM;
-                            break;
                         case S_ACCESSIBILITY:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                             break;
@@ -2528,9 +2561,6 @@ void ui_updateFSM(bool *sync_rtx)
                         case D_TIMER:
                             _ui_changeTimer(-1);
                             vp_announceDisplayTimer();
-                            break;
-                        case D_BATTERY:
-                            state.settings.showBatteryIcon = !state.settings.showBatteryIcon;
                             break;
                         case D_THEME:
                             _ui_changeTheme(-1);
@@ -2709,6 +2739,77 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.step_index %= n_freq_steps;
                             }
                             break;
+                        case R_CTCSS_TONE:
+                            if(msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||
+                               msg.keys & KNOB_RIGHT)
+                            {
+                                state.channel.fm.txTone++;
+                                state.channel.fm.txTone %= CTCSS_FREQ_NUM;
+                            }
+                            else if(msg.keys & KEY_DOWN || msg.keys & KEY_LEFT ||
+                                    msg.keys & KNOB_LEFT)
+                            {
+                                if(state.channel.fm.txTone == 0)
+                                    state.channel.fm.txTone = CTCSS_FREQ_NUM - 1;
+                                else
+                                    state.channel.fm.txTone--;
+                            }
+                            state.channel.fm.rxTone = state.channel.fm.txTone;
+                            *sync_rtx = true;
+                            vp_announceCTCSS(state.channel.fm.rxToneEn,
+                                             state.channel.fm.rxTone,
+                                             state.channel.fm.txToneEn,
+                                             state.channel.fm.txTone,
+                                             queueFlags);
+                            break;
+                        case R_CTCSS_TX:
+                            if(msg.keys & (KEY_UP | KEY_DOWN |
+                                           KEY_LEFT | KEY_RIGHT |
+                                           KNOB_LEFT | KNOB_RIGHT))
+                            {
+                                state.channel.fm.txToneEn =
+                                    (state.channel.fm.txToneEn == 0) ? 1 : 0;
+                                *sync_rtx = true;
+                                vp_announceCTCSS(state.channel.fm.rxToneEn,
+                                                 state.channel.fm.rxTone,
+                                                 state.channel.fm.txToneEn,
+                                                 state.channel.fm.txTone,
+                                                 queueFlags);
+                            }
+                            break;
+                        case R_CTCSS_RX:
+                            if(msg.keys & (KEY_UP | KEY_DOWN |
+                                           KEY_LEFT | KEY_RIGHT |
+                                           KNOB_LEFT | KNOB_RIGHT))
+                            {
+                                state.channel.fm.rxToneEn =
+                                    (state.channel.fm.rxToneEn == 0) ? 1 : 0;
+                                *sync_rtx = true;
+                                vp_announceCTCSS(state.channel.fm.rxToneEn,
+                                                 state.channel.fm.rxTone,
+                                                 state.channel.fm.txToneEn,
+                                                 state.channel.fm.txTone,
+                                                 queueFlags);
+                            }
+                            break;
+                        case R_SQUELCH:
+                            if(msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                            {
+                                if(state.channel.sqlLevel < SLEVEL_MAX)
+                                    state.channel.sqlLevel++;
+                                *sync_rtx = true;
+                                vp_announceSquelch(state.channel.sqlLevel,
+                                                   queueFlags);
+                            }
+                            else if(msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                            {
+                                if(state.channel.sqlLevel > 0)
+                                    state.channel.sqlLevel--;
+                                *sync_rtx = true;
+                                vp_announceSquelch(state.channel.sqlLevel,
+                                                   queueFlags);
+                            }
+                            break;
                         default:
                             state.ui_screen = SETTINGS_RADIO;
                     }
@@ -2729,7 +2830,7 @@ void ui_updateFSM(bool *sync_rtx)
                     ui_state.input_position = 0;
                 }
                 else if(msg.keys & KEY_ESC)
-                    _ui_menuBack(MENU_SETTINGS);
+                    _ui_menuBack(MENU_TOP);
                 break;
 #ifdef CONFIG_M17
             // M17 Settings

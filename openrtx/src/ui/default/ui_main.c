@@ -39,19 +39,15 @@ void _ui_drawMainTop(ui_state_t * ui_state)
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_RIGHT,
               color_white,"%u.%uV", last_state.v_bat/1000, (last_state.v_bat % 1000) /100);
 #else
-    if(last_state.settings.showBatteryIcon) {
-        // print battery icon on top bar, use 4 px padding
-        uint16_t bat_width = CONFIG_SCREEN_WIDTH / 9;
-        uint16_t bat_height = layout.top_h - (layout.status_v_pad * 2);
-        point_t bat_pos = {CONFIG_SCREEN_WIDTH - bat_width - layout.horizontal_pad,
-                        layout.status_v_pad};
-        gfx_drawBattery(bat_pos, bat_width, bat_height, last_state.charge);
-    } else {
-        // print the battery percentage
-        point_t bat_pos = {layout.top_pos.x, layout.top_pos.y - 2};
-        gfx_print(bat_pos , FONT_SIZE_6PT, TEXT_ALIGN_RIGHT,
-        color_white,"%d%%", last_state.charge);
-    }
+    /*
+     * Show the battery voltage and the estimated charge together. The
+     * compact "V/%" form keeps both values on the top bar without hiding the
+     * clock in the centre.
+     */
+    point_t bat_pos = {layout.top_pos.x, layout.top_pos.y - 2};
+    gfx_print(bat_pos, FONT_SIZE_6PT, TEXT_ALIGN_RIGHT, color_white,
+              "%u.%uV/%u%%", last_state.v_bat / 1000,
+              (last_state.v_bat % 1000) / 100, last_state.charge);
 #endif
     point_t icon_pos = layout.top_pos;
     if (ui_state->input_locked == true)

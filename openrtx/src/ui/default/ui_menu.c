@@ -279,12 +279,6 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%s",
                      display_timer_values[last_state.settings.display_timer]);
             return 0;
-        case D_BATTERY:
-            sniprintf(buf, max_len, "%s",
-                     (last_state.settings.showBatteryIcon) ?
-                     currentLanguage->on :
-                     currentLanguage->off);
-	    return 0;
         case D_THEME:
             sniprintf(buf, max_len, "%s",
                      (last_state.settings.theme == THEME_AETHER_BWP) ?
@@ -363,6 +357,34 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         buf[0] = (last_state.channel.tx_frequency >= last_state.channel.rx_frequency) ? '+' : '-';
         buf[1] = '\0';
 
+        return 0;
+    }
+
+    if(index == R_CTCSS_TONE)
+    {
+        uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];
+        sniprintf(buf, max_len, "%u.%u", (unsigned int) (tone / 10),
+                  (unsigned int) (tone % 10));
+        return 0;
+    }
+
+    if(index == R_CTCSS_TX)
+    {
+        sniprintf(buf, max_len, "%s",
+                  (last_state.channel.fm.txToneEn) ? "On" : "Off");
+        return 0;
+    }
+
+    if(index == R_CTCSS_RX)
+    {
+        sniprintf(buf, max_len, "%s",
+                  (last_state.channel.fm.rxToneEn) ? "On" : "Off");
+        return 0;
+    }
+
+    if(index == R_SQUELCH)
+    {
+        sniprintf(buf, max_len, "%u", last_state.channel.sqlLevel);
         return 0;
     }
 
@@ -941,6 +963,21 @@ void _ui_drawMenuAprsRx(ui_state_t* ui_state)
 {
     gfx_clearScreen();
     _ui_drawMainTop(ui_state);
+
+    if(ui_state->inbox_page != 0)
+    {
+        /* DMR receive and transmit boxes are reserved for now. */
+        const char *title = (ui_state->inbox_page == 1) ? "DMR RX" : "DMR TX";
+
+        gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_CENTER,
+                  color_white, "%s", title);
+        gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_CENTER,
+                  color_white, "Reserved");
+        gfx_print(layout.line3_large_pos, layout.input_font,
+                  TEXT_ALIGN_CENTER, color_white, "Left/Right");
+        _ui_drawMainBottom();
+        return;
+    }
 
     const uint8_t count = aprsRxStoreCount();
     struct aprsRxRecord record;
