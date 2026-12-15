@@ -174,6 +174,7 @@ enum settingsRadioItems
     R_OFFSET = 0,       ///< TX frequency offset from the RX frequency.
     R_DIRECTION,        ///< Offset direction, positive or negative.
     R_STEP,             ///< Tuning step.
+    R_POWER,            ///< Transmit power level.
     R_CTCSS_TONE,       ///< CTCSS tone frequency.
     R_CTCSS_TX,         ///< CTCSS encode on transmission.
     R_CTCSS_RX,         ///< CTCSS decode on reception.

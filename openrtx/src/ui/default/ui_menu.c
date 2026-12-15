@@ -360,6 +360,20 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         return 0;
     }
 
+    if(index == R_POWER)
+    {
+        const uint32_t power = last_state.channel.power;
+
+        if(power < 1000)
+            sniprintf(buf, max_len, "%umW", (unsigned int) power);
+        else if((power % 1000) == 0)
+            sniprintf(buf, max_len, "%uW", (unsigned int) (power / 1000));
+        else
+            sniprintf(buf, max_len, "%u.%uW", (unsigned int) (power / 1000),
+                      (unsigned int) ((power % 1000) / 100));
+        return 0;
+    }
+
     if(index == R_CTCSS_TONE)
     {
         uint16_t tone = ctcss_tone[last_state.channel.fm.txTone];

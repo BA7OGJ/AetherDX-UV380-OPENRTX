@@ -68,6 +68,7 @@
 #include "core/voicePromptUtils.h"
 #include "core/beeps.h"
 #include "core/messages.h"
+#include "core/power.h"
 #include "core/version.h"
 
 /* UI main screen functions, their implementation is in "ui_main.c" */
@@ -206,6 +207,7 @@ const char *settings_radio_items[] =
     "Offset",
     "Direction",
     "Step",
+    "Power",
     "CTCSS Tone",
     "CTCSS TX",
     "CTCSS RX",
@@ -1184,21 +1186,7 @@ static void _ui_fsm_menuMacro(kbd_msg_t msg, bool *sync_rtx)
             vp_announceRadioMode(state.channel.mode, queueFlags);
             break;
         case 6:
-
-            switch(state.channel.power)
-            {
-                case 1000:
-                    state.channel.power = 2500;
-                    break;
-
-                case 2500:
-                    state.channel.power = 5000;
-                    break;
-
-                default:
-                    state.channel.power = 1000;
-            }
-
+            state.channel.power = tx_power_step(state.channel.power, 1);
             *sync_rtx = true;
             vp_announcePower(state.channel.power, queueFlags);
             break;
@@ -2756,6 +2744,24 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.step_index += n_freq_steps;
                                 state.step_index--;
                                 state.step_index %= n_freq_steps;
+                            }
+                            break;
+                        case R_POWER:
+                            if(msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                            {
+                                state.channel.power =
+                                    tx_power_step(state.channel.power, 1);
+                                *sync_rtx = true;
+                                vp_announcePower(state.channel.power,
+                                                 queueFlags);
+                            }
+                            else if(msg.keys & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                            {
+                                state.channel.power =
+                                    tx_power_step(state.channel.power, -1);
+                                *sync_rtx = true;
+                                vp_announcePower(state.channel.power,
+                                                 queueFlags);
                             }
                             break;
                         case R_CTCSS_TONE:
