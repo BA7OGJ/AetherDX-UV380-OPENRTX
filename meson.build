@@ -1410,3 +1410,32 @@ aprs_rx_test = executable('aprs_rx_test',
                           sources : unit_test_src + ['tests/unit/APRS_rx.cpp'],
                           kwargs  : aprs_rx_test_opts)
 test('APRS RX Decoder Test', aprs_rx_test)
+
+# DMR protocol/FEC modules extracted from OpenGD77 (MMDVM-derived). They are
+# built as a standalone test target and are not yet part of any firmware link
+# list, so no unused DMR code is pulled into the UV380 image.
+dmr_protocol_src = ['openrtx/src/protocols/DMR/BPTC19696.c',
+                    'openrtx/src/protocols/DMR/DMRCRC.c',
+                    'openrtx/src/protocols/DMR/dmrDefines.c',
+                    'openrtx/src/protocols/DMR/DMREmbeddedData.c',
+                    'openrtx/src/protocols/DMR/DMRFullLC.c',
+                    'openrtx/src/protocols/DMR/DMRLC.c',
+                    'openrtx/src/protocols/DMR/DMRShortLC.c',
+                    'openrtx/src/protocols/DMR/DMRSlotType.c',
+                    'openrtx/src/protocols/DMR/dmrUtils.c',
+                    'openrtx/src/protocols/DMR/Hamming.c',
+                    'openrtx/src/protocols/DMR/QR1676.c',
+                    'openrtx/src/protocols/DMR/RS129.c']
+
+dmr_protocol_test = executable('dmr_protocol_test',
+                               sources : dmr_protocol_src +
+                                         ['tests/unit/DMR_protocol.cpp'],
+                               include_directories : openrtx_inc,
+                               dependencies : [catch2_dep, threads_dep],
+                               c_args : ['-std=c99',
+                                         '-ffunction-sections',
+                                         '-fdata-sections'],
+                               cpp_args : ['-std=c++14',
+                                           '-ffunction-sections',
+                                           '-fdata-sections'])
+test('DMR Protocol Test', dmr_protocol_test)
