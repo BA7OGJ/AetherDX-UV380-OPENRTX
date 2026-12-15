@@ -225,6 +225,43 @@ AetherDX 当前 `_bin` 只有 0x3AF10，**小于 donor 段的起点偏移 0x6937
 4. **外部声码器硬件/授权 SDK**：AMBE3000/AMBE+2 一类模块或 DVSI 授权方案；需要额外硬件/BOM/许可，不应在本任务里引入。
 5. **不使用原厂固件的“无语音 DMR”**：上述路线都不可行时，保持 DMR 控制/显示功能、语音静音；公开版明确限制。
 
+### 4.1 开源 AMBE 与原厂 donor 的实际差别（2026-12 补充调研）
+
+结论先说：**空口和协议层没有差别**，只要编解码器按 AMBE+2（3600×2450）正确生成/接收
+49 bit 码流，对讲机就能和商用 DMR 互通；差别集中在声音、收/发是否齐全、资源占用和
+发布许可。以下数值和自述来自公开资料，**尚未在 UV380 上实测**。
+
+| 维度 | 原厂 donor（OpenGD77 方式） | 开源 AMBE |
+|---|---|---|
+| 语音音质/音色 | 原厂 AMBE 实现，与商用机/原厂固件的音质预期一致 | `mbelib` 是逆向近似解码器，公开使用反馈普遍认为比 DVSI 参考差，女声/高音更明显；`blip25-vocoder` 声称与参考声码器 bit-exact，但尚未在本硬件验证 |
+| 编解码方向 | 收/发都有（原厂声码器完整） | `mbelib 1.3.0` 头文件只有解码/合成入口，没有编码；`blip25-vocoder` 支持编码+解码 |
+| 弱信号/丢帧处理 | 原厂原有处理，OpenGD77 长时间实机使用 | `mbelib` 有基础丢帧重复；`blip25` 声称带 concealment，均需实测 |
+| MCU 资源与实时性 | 固定 codec 段 `0x48BB0`（297,904 B）+ OpenGD77 的小型状态缓冲；经过 30 ms 突发节奏验证 | `mbelib` 是 C/浮点实现，体积可能较小但音质/速度待测；`blip25-vocoder` 是 Rust 实现，目前没有 UV380/STM32F405 现成移植，实时性和内存未知 |
+| 实机工作量 | 本地空出固定 flash 段、合并 donor、接 PCM/缓冲；OpenGD77 已有可对照实现 | 需要把开源实现移植到 Cortex-M4F、做定点/内存优化、补齐 PCM/缓冲并验证；没有现成 UV380 方案 |
+| 仓库/发布 | **donor 不能进入仓库、CI 或预编译镜像**；只能用户自备原厂固件，本地生成测试镜像 | 代码许可本身较宽松（`mbelib` ISC、`blip25` MIT），理论上可用于公开固件；但 AMBE 专利/声明问题不会消失（详见下） |
+| 主要风险 | 原厂二进制的再分发限制、固定地址/ABI 与固件版本绑定、二进制不可审计 | `mbelib` 的音质与无编码能力；`blip25` 的专利声明（其 PyPI 页面注明 US8359197，2028-05-20 前有效，并定位为 research/interoperability study）、MCU 移植风险 |
+
+**对当前 AetherDX 的实用判断：**
+
+- 如果目标是“自己的 UV380 上得到接近原厂、并且以后能收也能发语音的 DMR”，
+  **donor 是最稳的路径**：声码器已存在且经过此硬件验证；只是不能随仓库/预编译
+  固件发布。请把你自己的 MD-UV380 原厂固件文件放在本地，后续由 AetherDX 本地
+  合并，不纳入公开版本。
+- 如果坚持完全不使用原厂 donor：
+  - **只做接收语音**：可以评估 `mbelib`（C、ISC、解码端现成），但接受它只是近似
+    声码器，音质和女声表现会与原厂不同；而且它不能承担发射语音。
+  - **要完整收发语音**：则需要 `blip25-vocoder` 一类同时有编码器的实现，或者授权
+    声码器/外部硬件。`blip25` 的 bit-exact 和 Rust 实现目前还不能直接等同于
+    STM32F405 实时可用，必须先做移植与基准测试。
+- **DMR 数据/显示链不受影响**：CC、TS、LC、通话显示和以后再做的 UI 适配，仍可由
+  现有数据路径完成，不必先决定声码器；只有“听到声音/发出声音”取决于上述选择。
+
+参考（外部资料，2026-12 查阅）：[mbelib 头文件（ISC，只有解码接口）](https://raw.githubusercontent.com/szechyjs/mbelib/master/mbelib.h)、
+[GopherTrunk DMR voice quality 记录（mbelib 近似性与女声问题）](https://github.com/MattCheramie/GopherTrunk/blob/544b091888bfea76889ab61d484f212550e4454a/docs/dmr-voice-quality.md)、
+[mbelib-neo issue #219（与 AMBE-3000 的波形相关性及已知不完整项）](https://github.com/arancormonk/mbelib-neo/issues/219)、
+[blip25-vocoder PyPI（bit-exact 声明、编码/解码、专利说明）](https://pypi.org/project/blip25-vocoder/)、
+[mbelib-neo 仓库](https://github.com/arancormonk/mbelib-neo)。这些是外部项目自述/社区记录，不是本项目的实测结论。
+
 **不建议**把“用户本地合并原厂 AMBE”做成默认/预编译发布方案；它只能作为用户自担责任的本地实验选项，且必须与仓库/发布物彻底隔离。
 
 ---
