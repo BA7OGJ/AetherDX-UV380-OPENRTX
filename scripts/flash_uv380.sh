@@ -111,6 +111,15 @@ if [[ $EUID -ne 0 && $DRY_RUN -eq 0 ]]; then
 fi
 
 echo "[2/5] Checking image..."
+# A checked-in image keeps remote flashing possible without Meson or the ARM
+# toolchain. A locally built image takes precedence when it exists.
+if [[ ! -f "$IMAGE" &&
+      "$IMAGE" == "$REPO_ROOT/build_cm4/openrtx_mduv3x0_wrap" ]]; then
+    PREBUILT="$REPO_ROOT/firmware/openrtx_mduv3x0_wrap"
+    if [[ -f "$PREBUILT" ]]; then
+        IMAGE="$PREBUILT"
+    fi
+fi
 if [[ ! -f "$IMAGE" ]]; then
     echo "Error: image not found: $IMAGE"
     echo "Build it first or pass -f <path>."

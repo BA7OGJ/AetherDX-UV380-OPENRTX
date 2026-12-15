@@ -112,9 +112,10 @@ meson compile -C build_cm4 openrtx_mduv3x0
 （`sudo apt install usbutils`）与
 [radio_tool](https://github.com/v0l/radio_tool)。
 
-> 只烧录时不需要 `meson` 或 ARM 交叉工具链。可以把别处已构建好的
-> `openrtx_mduv3x0_wrap` 复制到 Debian，再用
-> `./scripts/flash_uv380.sh -f /path/to/openrtx_mduv3x0_wrap` 烧写；
+> 只烧录时不需要 `meson` 或 ARM 交叉工具链。仓库中带有
+> [firmware/openrtx_mduv3x0_wrap](firmware/openrtx_mduv3x0_wrap)；没有本地
+> `build_cm4` 构建目录时脚本会自动使用它，也可以显式指定：
+> `./scripts/flash_uv380.sh -f firmware/openrtx_mduv3x0_wrap`。
 > `--build` 仅用于本机已安装 Meson 与 arm-miosix-eabi 工具链的情况。
 
 ## M17 支持
