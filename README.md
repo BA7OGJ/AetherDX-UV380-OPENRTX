@@ -246,6 +246,27 @@ OpenRTX 由以下开发者共同维护：
 
 [![Translation status](https://hosted.weblate.org/widget/openrtx/287x66-grey.png)](https://hosted.weblate.org/engage/openrtx/)
 
+## 上机实测
+
+以下为 MD-UV380（144.640 MHz NFM）上机测试照片，随实测持续补充。
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/aetherdx/images/3d54a11c97adad261bcc4bf8cd4bff16_720.jpg" width="260" alt="UV380 接收并显示 APRS 报文">
+      <br>UV380 接收并显示 APRS 报文
+    </td>
+    <td align="center">
+      <img src="docs/aetherdx/images/4d9e912a31acfefe38b0b92f04f6f47d.jpg" width="260" alt="APRS 接收设置界面">
+      <br>APRS 接收设置界面（144.640 MHz NFM）
+    </td>
+    <td align="center">
+      <img src="docs/aetherdx/images/72701a79b325c951c3ebccb52039cc45_720.jpg" width="260" alt="UV380 上机接收界面">
+      <br>UV380 上机接收界面（144.640 MHz NFM）
+    </td>
+  </tr>
+</table>
+
 ## 版本历史
 
 > 后续每次改动在本节末尾按版本号追加记录。
