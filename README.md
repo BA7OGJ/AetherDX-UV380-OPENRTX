@@ -245,3 +245,19 @@ OpenRTX 由以下开发者共同维护：
 让 OpenRTX 更容易被更多人使用。Weblate 一直支持 OpenRTX 这样的自由开源项目。
 
 [![Translation status](https://hosted.weblate.org/widget/openrtx/287x66-grey.png)](https://hosted.weblate.org/engage/openrtx/)
+
+## 版本历史
+
+> 后续每次改动在本节末尾按版本号追加记录。
+
+### v0.5.0（2026-12-16）
+
+- **2026-12-15**：初始化 AetherDX MD-UV380 分支；加入 APRS 发射、APRS 接收解码、
+  APRS 设置菜单与 USB VCOM 调试接口；加入蓝粉白（Aether BWP）主题、
+  0.5 W 步进发射功率、版本号启动页、时钟日期与 GPS 时间同步；
+  加入 DMR 只收引擎、DMR USB 调试接口、DMR 语音接收试验及文档；
+  加入一键 DFU 烧录脚本与预编译 UV380 镜像。
+- **2026-12-16**：APRS 接收改由 HR_C6000 的 I2S3 8 kHz PCM 驱动，
+  重采样到 9.6 kHz 后送入解调器，并修复 FM 接收音频与共享 AF 输出路径；
+  新增可选 USB VCOM KISS TNC（APRS → Settings → KISS Port），支持电脑
+  双向收发 AX.25 帧；新增 `-Ddmr_uv380=false` 无 DMR APRS 构建选项。
