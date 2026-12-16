@@ -821,6 +821,13 @@ static int _ui_getAprsValueName(char *buf, uint8_t max_len, uint8_t index)
                       (last_state.settings.aprsRxEnabled) ? "On" : "Off");
             break;
 
+#ifdef CONFIG_APRS_KISS
+        case APRS_KISS:
+            sniprintf(buf, max_len, "%s",
+                      (last_state.settings.aprsKissEnabled) ? "On" : "Off");
+            break;
+#endif
+
         default:
             buf[0] = '\0';
             break;

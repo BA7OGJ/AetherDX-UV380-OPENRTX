@@ -34,6 +34,12 @@ namespace aprs
 class AprsRx
 {
 public:
+    /**
+     * Observer called for every AX.25 frame with a valid frame check
+     * sequence. The frame is passed without its two-byte FCS.
+     */
+    using FrameCallback = void (*)(const uint8_t *frame, size_t len);
+
     /** Constructor. */
     AprsRx();
 
@@ -61,6 +67,18 @@ public:
     bool update(dataBlock_t block);
 
     /**
+     * Install a raw frame observer.
+     *
+     * The callback runs inside update() for every AX.25 frame that passes
+     * the frame check sequence, before APRS parsing. The frame excludes its
+     * two-byte FCS and remains owned by the receiver. Passing nullptr removes
+     * the observer. The observer is kept across reset().
+     *
+     * @param callback: observer to install, or nullptr to remove it.
+     */
+    void setFrameCallback(FrameCallback callback);
+
+    /**
      * Get the packet decoded since the last call to this method.
      *
      * @param out: destination for the packet.
@@ -76,9 +94,10 @@ public:
     bool carrierDetected() const;
 
 private:
-    Demodulator demodulator; ///< AFSK1200 demodulator and HDLC decoder.
-    AprsPacket pending;      ///< Last decoded and unconsumed packet.
-    bool hasPending;         ///< True when pending holds a packet.
+    Demodulator demodulator;     ///< AFSK1200 demodulator and HDLC decoder.
+    AprsPacket pending;          ///< Last decoded and unconsumed packet.
+    FrameCallback frameCallback; ///< Raw frame observer, or nullptr.
+    bool hasPending;             ///< True when pending holds a packet.
 };
 
 } // namespace aprs

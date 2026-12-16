@@ -103,6 +103,9 @@ enum aprsMenuItems
     APRS_BEACON,        ///< Automatic beacon interval.
     APRS_PATH,          ///< Digipeater path.
     APRS_RX,            ///< Receive decoder enabled.
+#ifdef CONFIG_APRS_KISS
+    APRS_KISS,          ///< USB serial port used as a KISS TNC.
+#endif
     APRS_ENTRIES        ///< Number of entries on the settings page.
 };
 

@@ -203,6 +203,9 @@ void state_init()
         state.settings.aprsPath = APRS_PATH_WIDE1_1;
     }
     state.settings.aprsRxEnabled = (state.settings.aprsRxEnabled != 0);
+#ifdef CONFIG_APRS_KISS
+    state.settings.aprsKissEnabled = (state.settings.aprsKissEnabled != 0);
+#endif
     state.settings.aprsComment[APRS_MAX_COMMENT_LEN] = '\0';
 #endif
 

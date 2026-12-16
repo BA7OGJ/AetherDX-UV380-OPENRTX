@@ -128,6 +128,38 @@ uint16_t ax25Fcs(const uint8_t *data, const size_t len)
     return crc ^ 0xFFFF;
 }
 
+size_t ax25EncodeFrame(const uint8_t *frame, const size_t len, uint8_t *out,
+                       const size_t maxBytes, const uint8_t preambleFlags)
+{
+    if ((frame == nullptr) || (len == 0U) || (out == nullptr)
+        || (maxBytes == 0U) || (preambleFlags == 0U))
+        return 0;
+
+    memset(out, 0x00, maxBytes);
+
+    BitWriter writer(out, maxBytes);
+    uint8_t ones = 0;
+    uint16_t crc = 0xFFFF;
+
+    for (uint8_t i = 0; i < preambleFlags; i++)
+        emitFlag(writer);
+
+    for (size_t i = 0; i < len; i++) {
+        crc = crcUpdate(crc, frame[i]);
+        emitByte(writer, ones, frame[i]);
+    }
+
+    const uint16_t fcs = crc ^ 0xFFFF;
+    emitByte(writer, ones, static_cast<uint8_t>(fcs & 0xFF));
+    emitByte(writer, ones, static_cast<uint8_t>((fcs >> 8) & 0xFF));
+    emitFlag(writer);
+
+    if (writer.ok() == false)
+        return 0;
+
+    return writer.bytes();
+}
+
 Ax25Frame::Ax25Frame() : addressesLen(0), infoLen(0)
 {
     memset(addresses, 0x00, sizeof(addresses));

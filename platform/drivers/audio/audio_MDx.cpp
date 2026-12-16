@@ -15,6 +15,7 @@
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "stm32_pwm.h"
 #include "stm32_adc.h"
+#include <pthread.h>
 
 #if defined(PLATFORM_MDUV3x0) || defined (PLATFORM_DM1701)
 #include "drivers/baseband/HR_C6000.h"
@@ -23,6 +24,36 @@
 
 
 #define PATH(x,y) ((x << 4) | y)
+
+/*
+ * The FM audio output of the HR_C6000 feeds both the speaker path and the
+ * RTX-to-MCU path used by APRS/M17 receive. Keep it enabled while at least
+ * one of those paths is open, so closing the speaker on squelch drop does not
+ * cut the signal sampled by the ADC.
+ */
+static pthread_mutex_t afOutputMutex = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t afOutputUsers = 0U;
+
+static void afOutputAcquire(void)
+{
+    pthread_mutex_lock(&afOutputMutex);
+    if (afOutputUsers == 0U)
+        radio_enableAfOutput();
+    afOutputUsers++;
+    pthread_mutex_unlock(&afOutputMutex);
+}
+
+static void afOutputRelease(void)
+{
+    pthread_mutex_lock(&afOutputMutex);
+    if (afOutputUsers > 0U)
+    {
+        afOutputUsers--;
+        if (afOutputUsers == 0U)
+            radio_disableAfOutput();
+    }
+    pthread_mutex_unlock(&afOutputMutex);
+}
 
 static const uint8_t pathCompatibilityMatrix[9][9] =
 {
@@ -184,7 +215,8 @@ void audio_connect(const enum AudioSource source, const enum AudioSink sink)
             break;
 
         case PATH(SOURCE_RTX, SINK_SPK):
-            radio_enableAfOutput();
+        case PATH(SOURCE_RTX, SINK_MCU):
+            afOutputAcquire();
             break;
 
         // MD-UV380 uses HR_C6000 for MCU->SPK audio output. Switching between
@@ -234,7 +266,8 @@ void audio_disconnect(const enum AudioSource source, const enum AudioSink sink)
             break;
 
         case PATH(SOURCE_RTX, SINK_SPK):
-            radio_disableAfOutput();
+        case PATH(SOURCE_RTX, SINK_MCU):
+            afOutputRelease();
             break;
 
         #if !defined(PLATFORM_MDUV3x0) && !defined(PLATFORM_DM1701)

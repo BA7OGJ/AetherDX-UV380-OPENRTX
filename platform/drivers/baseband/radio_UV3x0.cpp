@@ -153,6 +153,10 @@ bool radio_checkRxDigitalSquelch()
 
 void radio_enableAfOutput()
 {
+    // OpenGD77 HRC6000SetFmAudio(true)/HRC6000MuteFmAudio(false):
+    // enable the C6000 FM audio feedthrough while the audio path is active.
+    C6000.writeCfgRegister(0x36, 0x02);
+
     // Undocumented register, bits [1:0] seem to enable/disable FM audio RX.
     // TODO: AF output management for DMR mode
     // 0xFD enable FM receive.
@@ -161,6 +165,9 @@ void radio_enableAfOutput()
 
 void radio_disableAfOutput()
 {
+    // OpenGD77 HRC6000MuteFmAudio(true): stop the FM audio feedthrough.
+    C6000.writeCfgRegister(0x36, 0x00);
+
     // Undocumented register, disable FM receive
     C6000.writeCfgRegister(0x26, 0xFE);
 }

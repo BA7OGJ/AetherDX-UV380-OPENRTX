@@ -12,15 +12,23 @@
 #include "core/utils.h"
 
 #ifdef CONFIG_APRS
+#include "protocols/APRS/Ax25Frame.hpp"
 #include "protocols/APRS/AprsBeacon.hpp"
 #include "protocols/APRS/AprsRx.hpp"
 #include "protocols/APRS/aprs_rx_store.h"
+#ifdef CONFIG_APRS_KISS
+#include "protocols/APRS/kiss_tnc.h"
+#endif
+#ifdef CONFIG_APRS_RX_I2S
+#include "drivers/baseband/I2sRx_UV3x0.h"
+#endif
 #include "core/aprs_debug.h"
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "core/state.h"
 #include "core/gps.h"
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <pthread.h>
 
@@ -59,13 +67,34 @@ static constexpr uint16_t BEACON_MAX_STEPS = 100;
 
 /* Frame and bit stream are kept out of the thread stack. */
 static aprs::Ax25Frame beaconFrame;
-static uint8_t beaconBits[(aprs::Ax25Frame::MAX_BITS + 7) / 8];
+static constexpr size_t BEACON_BITS_SIZE =
+    ((aprs::Ax25Frame::MAX_BITS + 7U) / 8U) + BEACON_PREAMBLE_FLAGS + 2U;
+static uint8_t beaconBits[BEACON_BITS_SIZE];
 static size_t  beaconLength = 0;
+#ifdef CONFIG_APRS_KISS
+static uint8_t kissTxFrame[APRS_KISS_MAX_FRAME];
+#endif
 
 /* APRS receiver sampling: two 30 ms blocks in double-buffered mode. */
 static constexpr uint32_t APRS_RX_SAMPLE_RATE = 9600;
 static constexpr size_t APRS_RX_BLOCK_SAMPLES = 288;
-static stream_sample_t aprsRxBuffer[2 * APRS_RX_BLOCK_SAMPLES];
+
+/*
+ * The ADC DMA writes into this buffer, so it must live in the DMA-capable
+ * main SRAM. The small RAM holding .bss is the STM32F405 CCM, which DMA
+ * cannot reach. It is allocated on the heap while the stream is open.
+ */
+static stream_sample_t *aprsRxBuffer = nullptr;
+
+#ifdef CONFIG_APRS_RX_I2S
+/* FM receive audio from the C6000 I2S port is 8 kHz; APRS decoding needs 9.6 kHz. */
+static constexpr uint32_t APRS_RX_I2S_POLL_MS = 2U;
+static constexpr size_t APRS_I2S_INPUT_SAMPLES = C6000_I2S_RX_BLOCK_SAMPLES;
+static constexpr size_t APRS_I2S_OUTPUT_SAMPLES =
+    (APRS_I2S_INPUT_SAMPLES * 6U) / 5U;
+static int16_t aprsI2sInput[APRS_I2S_INPUT_SAMPLES];
+static int16_t aprsI2sOutput[APRS_I2S_OUTPUT_SAMPLES];
+#endif
 
 /*
  * The audio input stream is intentionally owned by a dedicated low-priority
@@ -169,6 +198,7 @@ static void aprsRxPublishOpenError()
 #endif
 }
 
+#ifndef CONFIG_APRS_RX_I2S
 /** Record an APRS receive audio read failure. */
 static void aprsRxPublishReadError()
 {
@@ -176,6 +206,7 @@ static void aprsRxPublishReadError()
     aprsDebugPublishRxReadError();
 #endif
 }
+#endif
 
 /**
  * Publish statistics of one received audio block.
@@ -268,6 +299,10 @@ static void aprsRxWorkerClose()
     const bool wasOpen = (aprsRxWorkerStream >= 0) ||
                          (aprsRxWorkerPath > 0);
 
+#ifdef CONFIG_APRS_RX_I2S
+    c6000I2sRxStop();
+#endif
+
     if (aprsRxWorkerStream >= 0)
     {
         audioStream_terminate(aprsRxWorkerStream);
@@ -280,12 +315,61 @@ static void aprsRxWorkerClose()
         aprsRxWorkerPath = -1;
     }
 
+    if (aprsRxBuffer != nullptr)
+    {
+        std::free(aprsRxBuffer);
+        aprsRxBuffer = nullptr;
+    }
+
     if (wasOpen)
     {
         aprsRxReceiver.reset();
         aprsRxPublishStream();
     }
 }
+
+#ifdef CONFIG_APRS_RX_I2S
+/**
+ * Resample 8 kHz mono PCM to 9.6 kHz with linear interpolation.
+ *
+ * Each call processes a block of 5 input samples into 6 output samples. The
+ * final interpolated sample of a block repeats the last input sample because
+ * the next block's first sample is not available yet; the resulting timing
+ * error is one sixth of a sample per block.
+ *
+ * @param in: input samples.
+ * @param inLen: number of input samples.
+ * @param out: destination for resampled samples.
+ * @param maxOut: destination capacity.
+ * @return number of samples written, zero if the destination is too small.
+ */
+static size_t aprsResample8kTo9k6(const int16_t *in, const size_t inLen,
+                                  int16_t *out, const size_t maxOut)
+{
+    if (inLen == 0U)
+        return 0U;
+
+    const size_t outLen = (inLen * 6U) / 5U;
+    if (outLen > maxOut)
+        return 0U;
+
+    for (size_t k = 0U; k < outLen; k++)
+    {
+        const size_t scaled = k * 5U;
+        const size_t idx = scaled / 6U;
+        const size_t frac = scaled % 6U;
+        const int32_t a = in[idx];
+        const int32_t b = ((idx + 1U) < inLen) ? in[idx + 1U] : a;
+        const int32_t weighted =
+            (a * static_cast<int32_t>(6U - frac))
+            + (b * static_cast<int32_t>(frac));
+
+        out[k] = static_cast<int16_t>(weighted / 6);
+    }
+
+    return outLen;
+}
+#endif
 
 /**
  * APRS receive worker.
@@ -306,6 +390,60 @@ static void *aprsRxWorkerEntry(void *arg)
             continue;
         }
 
+#ifdef CONFIG_APRS_RX_I2S
+        if (aprsRxWorkerPath <= 0)
+        {
+            aprsRxWorkerPath = audioPath_request(SOURCE_RTX, SINK_MCU,
+                                                  PRIO_RX);
+            if (aprsRxWorkerPath <= 0)
+            {
+                aprsRxWorkerPath = -1;
+                aprsRxPublishOpenError();
+                aprsRxPublishStream();
+                sleepFor(0, APRS_RX_IDLE_MS);
+                continue;
+            }
+
+            if (c6000I2sRxStart() < 0)
+            {
+                audioPath_release(aprsRxWorkerPath);
+                aprsRxWorkerPath = -1;
+                aprsRxPublishOpenError();
+                aprsRxPublishStream();
+                sleepFor(0, APRS_RX_IDLE_MS);
+                continue;
+            }
+
+            aprsRxReceiver.reset();
+            aprsRxPublishStream();
+        }
+
+        const int inputSamples =
+            c6000I2sRxRead(aprsI2sInput, APRS_I2S_INPUT_SAMPLES);
+        if (inputSamples <= 0)
+        {
+            sleepFor(0, APRS_RX_I2S_POLL_MS);
+            continue;
+        }
+
+
+        /* TX or disabling may have arrived while waiting for the block. */
+        if (aprsRxWant.load(std::memory_order_acquire) == false)
+            continue;
+
+        const size_t outputSamples = aprsResample8kTo9k6(
+            aprsI2sInput, static_cast<size_t>(inputSamples), aprsI2sOutput,
+            APRS_I2S_OUTPUT_SAMPLES);
+        if (outputSamples == 0U)
+            continue;
+
+        aprsRxReceiver.update(aprsI2sOutput, outputSamples);
+
+        dataBlock_t block;
+        block.data = aprsI2sOutput;
+        block.len = outputSamples;
+        aprsRxPublishBlock(block);
+#else
         if (aprsRxWorkerStream < 0)
         {
             aprsRxWorkerPath = audioPath_request(SOURCE_RTX, SINK_MCU,
@@ -319,14 +457,29 @@ static void *aprsRxWorkerEntry(void *arg)
                 continue;
             }
 
+            const size_t bufferSamples = 2U * APRS_RX_BLOCK_SAMPLES;
+            aprsRxBuffer = static_cast<stream_sample_t *>(
+                std::malloc(bufferSamples * sizeof(stream_sample_t)));
+            if (aprsRxBuffer == nullptr)
+            {
+                audioPath_release(aprsRxWorkerPath);
+                aprsRxWorkerPath = -1;
+                aprsRxPublishOpenError();
+                aprsRxPublishStream();
+                sleepFor(0, APRS_RX_IDLE_MS);
+                continue;
+            }
+
             aprsRxWorkerStream = audioStream_start(
-                aprsRxWorkerPath, aprsRxBuffer, 2 * APRS_RX_BLOCK_SAMPLES,
+                aprsRxWorkerPath, aprsRxBuffer, bufferSamples,
                 APRS_RX_SAMPLE_RATE, STREAM_INPUT | BUF_CIRC_DOUBLE);
             if (aprsRxWorkerStream < 0)
             {
                 audioPath_release(aprsRxWorkerPath);
                 aprsRxWorkerPath = -1;
                 aprsRxWorkerStream = -1;
+                std::free(aprsRxBuffer);
+                aprsRxBuffer = nullptr;
                 aprsRxPublishOpenError();
                 aprsRxPublishStream();
                 sleepFor(0, APRS_RX_IDLE_MS);
@@ -353,6 +506,7 @@ static void *aprsRxWorkerEntry(void *arg)
 
         aprsRxReceiver.update(block);
         aprsRxPublishBlock(block);
+#endif
 
         aprs::AprsPacket packet;
         while (aprsRxReceiver.getPacket(packet))
@@ -365,6 +519,22 @@ static void *aprsRxWorkerEntry(void *arg)
     return nullptr;
 }
 
+#ifdef CONFIG_APRS_KISS
+/**
+ * Forward every valid HDLC frame to the KISS port.
+ *
+ * The frame excludes its two-byte frame check sequence. The KISS bridge
+ * ignores frames while the port is inactive.
+ *
+ * @param frame: AX.25 frame bytes.
+ * @param len: number of frame bytes.
+ */
+static void aprsRxForwardKissFrame(const uint8_t *frame, const size_t len)
+{
+    (void) aprsKissPushRxFrame(frame, len);
+}
+#endif
+
 /**
  * Start the APRS receive worker once, on the first FM enable.
  */
@@ -376,6 +546,10 @@ static void aprsRxWorkerStart()
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, APRS_RX_THREAD_STACK);
+
+#ifdef CONFIG_APRS_KISS
+    aprsRxReceiver.setFrameCallback(aprsRxForwardKissFrame);
+#endif
 
     if (pthread_create(&aprsRxThread, &attr, aprsRxWorkerEntry, nullptr) == 0)
     {
@@ -493,7 +667,23 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
     {
         case BEACON_IDLE:
         {
-            if(aprs::takeBeaconRequest() == false)
+            bool beaconRequested = aprs::takeBeaconRequest();
+            bool kissRequested = false;
+            #ifdef CONFIG_APRS_KISS
+            size_t kissLength = 0;
+
+            /*
+             * Only dequeue a host frame when the transmitter is free, so
+             * KISS frames wait during user PTT or hardware lockout.
+             */
+            if((beaconRequested == false) && (status->txDisable == 0) &&
+               (status->opStatus != TX))
+            {
+                kissRequested = aprsKissPopTxFrame(kissTxFrame, &kissLength);
+            }
+            #endif
+
+            if((beaconRequested == false) && (kissRequested == false))
             {
                 /*
                  * Periodic beacon: the interval is stored as an index into
@@ -537,6 +727,29 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
             {
                 return;
             }
+
+            #ifdef CONFIG_APRS_KISS
+            if(kissRequested)
+            {
+                beaconLength = aprs::ax25EncodeFrame(
+                    kissTxFrame, kissLength, beaconBits, sizeof(beaconBits),
+                    BEACON_PREAMBLE_FLAGS);
+
+                if(beaconLength == 0)
+                    return;
+
+                audioPath_release(rxAudioPath);
+                radio_disableRtx();
+                status->txLineIn = 1;
+                radio_enableTx();
+
+                status->opStatus = TX;
+                beaconTimer = BEACON_TXDELAY_STEPS;
+                beaconSteps = 0;
+                beaconState = BEACON_TXDELAY;
+                break;
+            }
+            #endif
 
             const char *callsign = status->source_address;
 
@@ -665,8 +878,14 @@ void OpMode_FM::updateBeacon(rtxStatus_t *const status)
 #ifdef CONFIG_APRS
 void OpMode_FM::updateAprsRx(rtxStatus_t *const status)
 {
+#ifdef CONFIG_APRS_KISS
+    const bool want = (status->opStatus == RX) &&
+                      ((state.settings.aprsRxEnabled != 0) ||
+                       (state.settings.aprsKissEnabled != 0));
+#else
     const bool want = (status->opStatus == RX) &&
                       (state.settings.aprsRxEnabled != 0);
+#endif
 
     aprsRxWant.store(want, std::memory_order_release);
     aprsRxPublishWant(want);

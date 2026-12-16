@@ -1,3 +1,4 @@
 option('asan', type : 'boolean', value : false, description : 'Compile the software with AddressSanitizer')
 option('ubsan', type : 'boolean', value : false, description : 'Compile the software with Undefined Behaviour Sanitizer')
+option('dmr_uv380', type : 'boolean', value : true, description : 'Include the DMR mode on MD-UV380')
 option('test', type: 'string', description: 'Replace the main OpenRTX source file with a specialized test')
