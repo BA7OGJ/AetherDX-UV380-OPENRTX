@@ -100,6 +100,7 @@ MD-UV380/DM-1701 同板系的 STM32 ADC 只接音量电位器、电池和咪头�
   `openrtx/include/ui/ui_default.h`、`openrtx/src/ui/default/ui.c`、
   `openrtx/src/ui/default/ui_menu.c`（设置和 APRS 菜单）
 - `scripts/aprs_kiss.py`（PC 端自包含 KISS 收发测试脚本）
+- `scripts/aprs_kiss_gui.py`（Windows/Linux Tkinter 图形验证工具）
 
 ## 4. KISS 协议行为
 
@@ -136,6 +137,55 @@ python scripts\aprs_kiss.py COM8 --seconds 60
 # 先发一帧再监听 30 秒
 python scripts\aprs_kiss.py COM8 --send --seconds 30
 ```
+
+Windows/Linux 图形界面（同一个 Tkinter 脚本，串口只依赖 `pyserial`；Linux 还需
+安装系统 Tk 包）。Windows（PowerShell）：
+
+```powershell
+python scripts\aprs_kiss_gui.py
+```
+
+1. 串口下拉框优先列出电台的 STM32 CDC 端口（`0483:5740`），也允许直接输入端口名
+   （Windows 如 `COM8`，Linux 如 `/dev/ttyACM0`）；波特率保持 115200，点击“连接”。
+2. 在“APRS UI 帧”中填写源呼号、目的、路径和信息，点击“发送 APRS 帧”；也可以把
+   **不含 FCS** 的原始 AX.25 帧 HEX 粘到原始帧框中发送。
+3. 收到的帧按源/目的/路径/信息显示在日志表中，选中一行可查看 KISS 原始帧和
+   AX.25 载荷 HEX。发送后按钮会按预估发射时间短暂禁用，避免连续点击填满电台
+   深度为 2 的发送队列。状态栏显示 TX/RX/错误计数。
+4. 电台要求同上：FM 模式、调到 APRS 频率、`KISS Port = On`。插拔电台后点“刷新”。
+
+### Linux 运行
+
+Debian/Ubuntu 安装依赖并运行：
+
+```bash
+sudo apt install python3-tk python3-serial
+python3 scripts/aprs_kiss_gui.py
+```
+
+Fedora 可用 `sudo dnf install python3-tkinter python3-pyserial`，Arch 可用
+`sudo pacman -S tk python-pyserial`；若用 pip 安装 pyserial，则只安装对应的 Tk
+包后执行 `python3 -m pip install pyserial`。
+
+Linux 下电台的 CDC ACM 串口通常是 `/dev/ttyACM0`，也可在可编辑的串口下拉框中
+直接输入 `/dev/serial/by-id/...` 路径；连接、发送、接收和查看详情的步骤与
+Windows 相同。若打开串口提示权限不足，运行 `sudo usermod -aG dialout $USER`
+后重新登录（或用下文的 udev 规则），并检查设备权限；若提示设备忙，关闭正在占用
+串口的程序（如 `aprs_debug.py`），并确认 ModemManager 未在探测该端口。
+
+可选 udev 规则：授予当前本地登录用户访问权限，并让 ModemManager 忽略该 KISS
+串口，避免探测占用导致串口忙。
+
+```bash
+sudo cp scripts/99-aetherdx-kiss.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+# 重新插拔电台
+```
+
+该规则使用 systemd-logind 的 `uaccess`；若系统未使用 `uaccess`，可改用
+`dialout` 组（`sudo usermod -aG dialout $USER`，重新登录）。电台要求不变：
+FM 模式、`APRS → Settings → KISS Port = On`。
 
 脚本默认 `dest=APRS`、`path=WIDE1-1`；`--path ""` 可直接发送。实测监听输出示例
 （对端为运行 TA1JS APRS 固件的 UV-K5）：
