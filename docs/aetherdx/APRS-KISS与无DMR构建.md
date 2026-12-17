@@ -7,8 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 适用对象：AetherDX 的 TYT MD-UV380/390（`PLATFORM_MDUV3x0`）。
 本文记录把 USB VCOM 做成可选 KISS TNC、用 Meson 选项构建不含 DMR 的 APRS
-固件，以及在 MD-UV380 上把 FM 接收音频接入 APRS 解调的方法。所有改动仅本地
-提交，未推送。
+固件，以及在 MD-UV380 上把 FM 接收音频接入 APRS 解调的方法。相关改动位于远端
+分支 `feat/aprs-kiss-i2s`，KISS 上位机工具随 v0.01 发布提供。
 
 ## 1. 构建：去掉 DMR 的 APRS 固件
 
@@ -20,20 +20,18 @@ meson compile -C build_cm4_aprs openrtx_mduv3x0_bin openrtx_mduv3x0_wrap
 ```
 
 - `-Ddmr_uv380=false` 时，Meson 不再把 `HR_C6000_DMR_UV3x0.cpp`、
-  `DMRVoice_UV3x0.cpp`、`AMBE_UV3x0.cpp`、`AMBE_UV3x0_asm.S`、`OpMode_DMR.cpp`、
-  `DMRLC.c` 和 `dmrUtils.c` 链接进 UV380 镜像。
+  `OpMode_DMR.cpp`、`DMRLC.c` 和 `dmrUtils.c` 链接进 UV380 镜像（这些是当前
+  分支上实际存在的 DMR 源文件）。
 - `hwconfig.h` 不定义 `CONFIG_DMR`，因此界面没有 DMR 模式，USB 调试控制台也没
   有 `DMR?`/`DMRRST`；APRS 接收、APRS 菜单、信标发射和 KISS 仍保留。
-- AMBE donor 固定占位段仍保留在镜像中（`AMBE_UV3x0_bin.S` 填 `0xFF`），所以
-  flash 布局和 UV380 刷机 wrap 仍兼容。无 DMR 构建**不包含**任何 donor 代码，
-  也不需要合并 donor。
-- 当前本地构建实测（2026-12-16，I2S 接收版，WSL）：
-  - 无 DMR：`flash` 243,720 / 430,972 B（56.55%），`codec` 297,904 B（占位），
-    `flash_tail` 0 / 139,476 B，`smallram` 20,024 B，`bin` 728,876 B，
-    `wrap` 729,388 B。
-  - DMR 开启并带 KISS：`flash` 265,280 / 430,972 B（61.55%），`smallram`
-    23,672 B。
-- 默认 `dmr_uv380=true`，原有 DMR 镜像不受影响。选项只影响 MD-UV380 目标。
+- 当前分支不包含 `DMRVoice_UV3x0.cpp`、`AMBE_UV3x0.cpp`、`AMBE_UV3x0_asm.S`
+  或 AMBE donor 占位段，因此构建产物也不含这些内容。
+- 当前分支构建实测（2026-12-16，I2S 接收版，WSL）：
+  - 无 DMR：`flash` 243,608 / 868,352 B（848 KB，28.05%），`smallram`
+    20,024 / 65,536 B（30.55%），`bin` 243,608 B，`wrap` 244,120 B。
+  - DMR 开启并带 KISS：`flash` 248,800 / 868,352 B（848 KB，28.65%），
+    `smallram` 20,232 / 65,536 B（30.87%）。
+- 默认 `dmr_uv380=true`，保持现有 DMR 构建内容。选项只影响 MD-UV380 目标。
 
 ## 2. KISS 串口开关
 
@@ -224,4 +222,4 @@ RX AX.25 39 bytes: BA7OGJ > APDR16* via WIDE1-1 ':BA7OGJ   :ack58'
     连续打印 6 个有效 `RX AX.25` 帧（见第 5 节示例）。
   - 此前 ADC2 采样路径的 DMA 错误（缓冲区在 CCM）已修复，但 MD-UV380 的 FM
     接收音频实际改走 I2S3；ADC 路径不再用于 UV380 的 APRS 接收。
-- 本文件不改变 AMBE donor 本地使用边界；无 DMR 镜像不含 donor。
+- 当前分支不包含 AMBE donor 源码或占位段；无 DMR 镜像不含 DMR/AMBE 代码。
