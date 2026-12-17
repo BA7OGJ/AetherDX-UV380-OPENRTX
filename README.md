@@ -23,7 +23,8 @@ AetherDX 是基于 [OpenRTX](https://openrtx.org) 的开源数字/模拟业余�
   HDLC 标志/去比特填充、AX.25 FCS 校验以及 APRS 位置/状态报文解析，
   可在无线电接收时解码周围电台的 APRS 报文并查看最近收到的报文。
 - **GPS 集成**：读取并显示 GPS 定位状态，位置信标直接使用实时经纬度。
-- **kiss port** 目前已经完成kiss端口的开发，可以将设备以标准的kiss设备接入到电脑上来实现一些ax25的网关功能
+- **KISS TNC**：USB VCOM 可作为标准 KISS 设备接入电脑，用于 AX.25/APRS
+  网关等应用；主机端提供命令行、Windows/Linux 图形界面和 Linux udev 规则。
 
 ### 界面与主题
 
@@ -162,6 +163,20 @@ python scripts/aprs_debug.py COM5 --rst   # 清空收信缓存和计数
 没有收到包时，先连续查询几次，确认 `samples` 在增长、`stream>=0` 且
 `audio_rms` 非零；如果 `samples` 不增长，问题在音频流/路径而不是 APRS 解码。
 该接口会持续读取 VCOM 输入，调试期间不要同时使用 xmodem 或 M17 串口日志。
+
+## KISS TNC 与上位机软件
+
+将电台切到 FM 模式并调到 APRS 频率，在 `APRS → Settings → KISS Port` 中打开
+KISS 端口后，USB VCOM（115200 8N1）即可作为 KISS TNC 使用。主机端工具：
+
+- `scripts/aprs_kiss.py`：命令行收发工具和可复用的 KISS/AX.25 辅助函数；
+- `scripts/aprs_kiss_gui.py`：Windows/Linux Tkinter 图形界面，支持发送 APRS UI
+  帧和原始 AX.25 帧、查看接收日志及 KISS 原始帧详情；
+- `scripts/99-aetherdx-kiss.rules`：Linux 串口访问和 ModemManager 忽略规则。
+
+安装依赖、权限设置、KISS 协议行为和调试注意事项见
+[APRS KISS 文档](docs/aetherdx/APRS-KISS与无DMR构建.md)。主机软件发布包可在
+[Releases](https://github.com/BA7OGJ/AetherDX-UV380-OPENRTX/releases) 获取。
 
 ## 免责声明
 
