@@ -46,6 +46,11 @@ path = [
 SPDX-License-Identifier = "GPL-3.0-or-later"
 SPDX-FileCopyrightText = "OpenRTX Contributors"
 
+[[annotations]]
+path = "docs/aetherdx/images/**/*"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-FileCopyrightText = "2026 BA7OGJ"
+
 # This section is for font glyph sources that were taken from Pictogrammers
 [[annotations]]
 path = [
