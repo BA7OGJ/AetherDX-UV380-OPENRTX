@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+#
+# SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 """Send and receive AX.25 frames through an AetherDX KISS TNC.
 
 Enable APRS -> Settings -> KISS Port on the radio first, put the radio in FM
@@ -23,10 +28,15 @@ def parse_call(text):
     text = text.strip().upper()
     if "-" in text:
         call, ssid_text = text.split("-", 1)
-        ssid = int(ssid_text, 0)
+        try:
+            ssid = int(ssid_text, 10)
+        except ValueError:
+            raise ValueError("invalid callsign/SSID: %r" % text)
     else:
         call, ssid = text, 0
-    if not 1 <= len(call) <= 6 or not 0 <= ssid <= 15:
+    valid_call = (1 <= len(call) <= 6 and call.isalnum()
+                  and all(ord(char) < 128 for char in call))
+    if not valid_call or not 0 <= ssid <= 15:
         raise ValueError("invalid callsign/SSID: %r" % text)
     return call, ssid
 
@@ -179,6 +189,15 @@ def build_ax25_frame(source, dest, path, info):
     body = b"".join(addresses) + bytes([0x03, 0xF0]) + info.encode("ascii")
     fcs = crc16_x25(body)
     return body + bytes([fcs & 0xFF, (fcs >> 8) & 0xFF])
+
+
+def build_ui_frame(source, dest, path, info):
+    """Build one FCS-less AX.25 UI frame payload for KISS transmission."""
+    payload = build_ax25_frame(source, dest, path, info)[:-2]
+    if len(payload) > KISS_MAX_FRAME:
+        raise ValueError("AX.25 UI frame too long for KISS: %d bytes (max %d)"
+                         % (len(payload), KISS_MAX_FRAME))
+    return payload
 
 
 def build_test_frame(args):
