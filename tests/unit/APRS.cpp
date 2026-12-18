@@ -409,6 +409,38 @@ TEST_CASE("AX.25 encoding needs destination and source", "[aprs][ax25]")
     REQUIRE(frame.encode(bits, sizeof(bits)) == 0);
 }
 
+TEST_CASE("APRS raw AX.25 encoder matches the UI frame encoder", "[aprs]")
+{
+    aprs::Ax25Frame frame;
+
+    REQUIRE(frame.setDestination("APRS", 0));
+    REQUIRE(frame.setSource("BA7OGJ", 9));
+    REQUIRE(frame.addDigipeater("WIDE1", 1));
+    REQUIRE(frame.setInfo(">hello"));
+
+    uint8_t expected[BIT_BUFFER_SIZE] = { 0 };
+    const size_t expectedLength = frame.encode(expected, sizeof(expected), 4);
+    REQUIRE(expectedLength > 0);
+
+    const uint8_t raw[] = { 'A' << 1, 'P' << 1, 'R' << 1, 'S' << 1, ' ' << 1,
+                            ' ' << 1, 0x60,     'B' << 1, 'A' << 1, '7' << 1,
+                            'O' << 1, 'G' << 1, 'J' << 1, 0x72,     'W' << 1,
+                            'I' << 1, 'D' << 1, 'E' << 1, '1' << 1, ' ' << 1,
+                            0x63,     0x03,     0xF0,     '>',      'h',
+                            'e',      'l',      'l',      'o' };
+
+    uint8_t actual[BIT_BUFFER_SIZE] = { 0 };
+    const size_t actualLength = aprs::ax25EncodeFrame(raw, sizeof(raw), actual,
+                                                      sizeof(actual), 4);
+
+    REQUIRE(actualLength == expectedLength);
+    REQUIRE(memcmp(actual, expected, actualLength) == 0);
+    REQUIRE(aprs::ax25EncodeFrame(raw, 0, actual, sizeof(actual)) == 0);
+    REQUIRE(aprs::ax25EncodeFrame(nullptr, sizeof(raw), actual, sizeof(actual))
+            == 0);
+    REQUIRE(aprs::ax25EncodeFrame(raw, sizeof(raw), actual, 4) == 0);
+}
+
 TEST_CASE("AFSK1200 transmits one second of mark tone", "[aprs][afsk]")
 {
     constexpr uint32_t sampleRate = 8960;

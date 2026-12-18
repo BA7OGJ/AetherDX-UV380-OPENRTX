@@ -48,6 +48,9 @@ extern const struct Adc adc1;
  */
 #define CONFIG_APRS
 #define CONFIG_APRS_DEBUG
+#define CONFIG_APRS_KISS
+/* FM receive audio is captured from the C6000 PCM link over I2S3. */
+#define CONFIG_APRS_RX_I2S
 #define CONFIG_APRS_SSID 9
 #define CONFIG_APRS_CALLSIGN "BA7OGJ"
 #define CONFIG_APRS_STATUS_TEXT "OpenRTX APRS test"
@@ -63,8 +66,10 @@ extern const struct Adc adc1;
 #define CONFIG_BAT_LIION
 #define CONFIG_BAT_NCELLS 2
 
-/* Device supports DMR mode */
+/* Device supports DMR mode unless the APRS-only build disabled it. */
+#ifndef CONFIG_NO_DMR
 #define CONFIG_DMR
+#endif
 
 /* Device supports M17 mode */
 // #define CONFIG_M17

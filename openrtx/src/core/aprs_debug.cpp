@@ -18,6 +18,9 @@
 #include "interfaces/dmr.h"
 #endif
 #include "protocols/APRS/aprs_rx_store.h"
+#ifdef CONFIG_APRS_KISS
+#include "protocols/APRS/kiss_tnc.h"
+#endif
 #include "rtx/rtx.h"
 #include <atomic>
 #include <cstdarg>
@@ -45,6 +48,31 @@ static constexpr uint32_t DEBUG_THREAD_STACK = 3072;
 
 /** Poll interval while no command is pending, in milliseconds. */
 static constexpr uint32_t DEBUG_POLL_MS = 20;
+
+#ifdef CONFIG_APRS_KISS
+static constexpr uint8_t KISS_FEND = 0xC0U;     ///< KISS frame delimiter.
+static constexpr uint8_t KISS_FESC = 0xDBU;     ///< KISS escape byte.
+static constexpr uint8_t KISS_TFEND = 0xDCU;    ///< Escaped frame delimiter.
+static constexpr uint8_t KISS_TFESC = 0xDDU;    ///< Escaped escape byte.
+static constexpr uint8_t KISS_CMD_DATA = 0x00U; ///< Port 0 data command.
+static constexpr size_t KISS_FRAME_BUFFER_SIZE = APRS_KISS_MAX_FRAME + 1U;
+static constexpr size_t KISS_OUT_BUFFER_SIZE = (APRS_KISS_MAX_FRAME * 2U) + 3U;
+
+/**
+ * State of the KISS frame parser for bytes received from the USB host.
+ */
+struct KissParser {
+    uint8_t frame[KISS_FRAME_BUFFER_SIZE]; ///< Command and payload bytes.
+    size_t length;                         ///< Bytes in the current frame.
+    bool inFrame;                          ///< True after an opening FEND.
+    bool escape;                           ///< True after an escape byte.
+    bool overflow;                         ///< True if the frame is too long.
+};
+
+static KissParser kissParser;
+static uint8_t kissRxFrame[APRS_KISS_MAX_FRAME];
+static uint8_t kissOutBuffer[KISS_OUT_BUFFER_SIZE];
+#endif
 
 static std::atomic<bool> rxThreadStarted(false);
 static std::atomic<bool> rxWant(false);
@@ -487,6 +515,122 @@ static void handleCommand(const char *line)
 #endif
 }
 
+#ifdef CONFIG_APRS_KISS
+/**
+ * Clear the KISS frame parser.
+ *
+ * @param parser: parser to reset.
+ */
+static void kissParserReset(KissParser *parser)
+{
+    parser->length = 0U;
+    parser->inFrame = false;
+    parser->escape = false;
+    parser->overflow = false;
+}
+
+/**
+ * Dispatch a completed KISS frame received from the USB host.
+ *
+ * Only port 0 data frames are forwarded to the radio transmitter; other KISS
+ * commands are accepted and ignored.
+ *
+ * @param parser: parser holding the completed frame.
+ */
+static void kissParserFinish(KissParser *parser)
+{
+    if ((parser->inFrame != false) && (parser->escape == false)
+        && (parser->overflow == false) && (parser->length >= 2U)
+        && (parser->frame[0] == KISS_CMD_DATA)) {
+        (void)aprsKissPushTxFrame(&parser->frame[1], parser->length - 1U);
+    }
+
+    parser->length = 0U;
+    parser->escape = false;
+    parser->overflow = false;
+}
+
+/**
+ * Feed one byte from the USB host into the KISS frame parser.
+ *
+ * @param parser: parser state.
+ * @param byte: received byte.
+ */
+static void kissParserFeed(KissParser *parser, const uint8_t byte)
+{
+    if (byte == KISS_FEND) {
+        if (parser->inFrame != false)
+            kissParserFinish(parser);
+
+        parser->inFrame = true;
+        parser->length = 0U;
+        parser->escape = false;
+        parser->overflow = false;
+        return;
+    }
+
+    if (parser->inFrame == false)
+        return;
+
+    uint8_t value = byte;
+
+    if (parser->escape != false) {
+        parser->escape = false;
+        if (value == KISS_TFEND) {
+            value = KISS_FEND;
+        } else if (value == KISS_TFESC) {
+            value = KISS_FESC;
+        } else {
+            parser->overflow = true;
+            return;
+        }
+    } else if (value == KISS_FESC) {
+        parser->escape = true;
+        return;
+    }
+
+    if (parser->length < KISS_FRAME_BUFFER_SIZE)
+        parser->frame[parser->length++] = value;
+    else
+        parser->overflow = true;
+}
+
+/**
+ * Send all queued radio frames to the KISS host.
+ *
+ * Each frame is wrapped in FEND delimiters with the port 0 data command and
+ * KISS escape sequences. A failed write drops the frame being sent.
+ */
+static void kissSendReceivedFrames(void)
+{
+    size_t length = 0U;
+
+    while (aprsKissPopRxFrame(kissRxFrame, &length) != false) {
+        size_t outLength = 0U;
+        kissOutBuffer[outLength++] = KISS_FEND;
+        kissOutBuffer[outLength++] = KISS_CMD_DATA;
+
+        for (size_t i = 0U; i < length; i++) {
+            const uint8_t byte = kissRxFrame[i];
+
+            if ((byte == KISS_FEND) || (byte == KISS_FESC)) {
+                kissOutBuffer[outLength++] = KISS_FESC;
+                kissOutBuffer[outLength++] = (byte == KISS_FEND) ? KISS_TFEND :
+                                                                   KISS_TFESC;
+            } else {
+                kissOutBuffer[outLength++] = byte;
+            }
+        }
+
+        kissOutBuffer[outLength++] = KISS_FEND;
+
+        if (writeAll(reinterpret_cast<const char *>(kissOutBuffer), outLength)
+            == false)
+            return;
+    }
+}
+#endif
+
 /**
  * APRS USB debug thread.
  */
@@ -498,8 +642,38 @@ static void *debugThreadEntry(void *arg)
     size_t lineLength = 0;
     bool overflow = false;
     uint8_t buffer[VCOM_PACKET_SIZE];
+#ifdef CONFIG_APRS_KISS
+    bool kissMode = false;
+
+    kissParserReset(&kissParser);
+#endif
 
     while (true) {
+#ifdef CONFIG_APRS_KISS
+        const bool wantKiss = (state.settings.aprsKissEnabled != 0U);
+
+        if (wantKiss != kissMode) {
+            kissMode = wantKiss;
+            aprsKissPortSetActive(kissMode);
+            kissParserReset(&kissParser);
+            lineLength = 0U;
+            overflow = false;
+        }
+
+        if (kissMode != false) {
+            const ssize_t received = vcom_readBlock(buffer, sizeof(buffer));
+
+            if (received > 0) {
+                for (ssize_t i = 0; i < received; i++)
+                    kissParserFeed(&kissParser, buffer[i]);
+            }
+
+            kissSendReceivedFrames();
+            sleepFor(0, DEBUG_POLL_MS);
+            continue;
+        }
+#endif
+
         const ssize_t received = vcom_readBlock(buffer, sizeof(buffer));
 
         for (ssize_t i = 0; i < received; i++) {

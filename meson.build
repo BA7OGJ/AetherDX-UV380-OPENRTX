@@ -85,7 +85,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/APRS/Demodulator.cpp',
                'openrtx/src/protocols/APRS/FrameDecoder.cpp',
                'openrtx/src/protocols/APRS/Slicer.cpp',
-               'openrtx/src/protocols/APRS/aprs_rx_store.c']
+               'openrtx/src/protocols/APRS/aprs_rx_store.c',
+               'openrtx/src/protocols/APRS/kiss_tnc.c']
 
 openrtx_inc = ['openrtx/include', 'platform']
 
@@ -485,13 +486,21 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'platform/drivers/baseband/radio_UV3x0.cpp',
                'platform/drivers/baseband/AT1846S_UV3x0.cpp',
                'platform/drivers/baseband/HR_C6000_UV3x0.cpp',
-               'platform/drivers/baseband/HR_C6000_DMR_UV3x0.cpp',
-               'openrtx/src/rtx/OpMode_DMR.cpp',
-               'openrtx/src/protocols/DMR/DMRLC.c',
-               'openrtx/src/protocols/DMR/dmrUtils.c']
+               'platform/drivers/baseband/I2sRx_UV3x0.cpp']
+
+if get_option('dmr_uv380')
+    mduv3x0_src += ['platform/drivers/baseband/HR_C6000_DMR_UV3x0.cpp',
+                    'openrtx/src/rtx/OpMode_DMR.cpp',
+                    'openrtx/src/protocols/DMR/DMRLC.c',
+                    'openrtx/src/protocols/DMR/dmrUtils.c']
+endif
 
 mduv3x0_inc = ['platform/targets/MD-UV3x0']
 mduv3x0_def =  {'PLATFORM_MDUV3x0': '', 'timegm': 'mktime'}
+
+if not get_option('dmr_uv380')
+    mduv3x0_def += {'CONFIG_NO_DMR': ''}
+endif
 
 mduv3x0_src += openrtx_src + stm32f405_src + ui_src_default + mdx_src
 mduv3x0_inc += openrtx_inc + stm32f405_inc

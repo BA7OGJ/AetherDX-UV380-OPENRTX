@@ -19,6 +19,22 @@ static constexpr int16_t SIGNAL_AMPLITUDE = 32;
 
 static const char *const BASEBAND_ASSET = APRS_ASSET_DIR "/aprs.raw";
 
+static size_t callbackFrameCount = 0;
+static size_t callbackLastLength = 0;
+
+/**
+ * Count one valid AX.25 frame reported by the receiver callback.
+ *
+ * @param frame: frame bytes, FCS excluded.
+ * @param len: number of frame bytes.
+ */
+static void countFrame(const uint8_t *frame, const size_t len)
+{
+    (void)frame;
+    callbackFrameCount++;
+    callbackLastLength = len;
+}
+
 static const char *const EXPECTED_INFO[] = {
     ":N2BP-7   :Testing 1",  ":N2BP-7   :Testing 2", ":N2BP-7   :Testing 3",
     ":N2BP-7   :Testing 4",  ":N2BP-7   :Testing 5", ":N2BP-7   :Testing 6",
@@ -144,6 +160,35 @@ TEST_CASE("APRS receiver decodes the recorded baseband stream", "[aprs][rx]")
 
     fclose(file);
     REQUIRE(packets == 10);
+}
+
+TEST_CASE("APRS receiver reports every valid frame to its callback",
+          "[aprs][rx]")
+{
+    FILE *file = fopen(BASEBAND_ASSET, "rb");
+    REQUIRE(file != nullptr);
+
+    aprs::AprsRx rx;
+    rx.setFrameCallback(countFrame);
+
+    int16_t block[aprs::APRS_BUF_SIZE];
+    callbackFrameCount = 0;
+    callbackLastLength = 0;
+
+    while (true) {
+        const size_t got = fread(block, sizeof(block[0]), aprs::APRS_BUF_SIZE,
+                                 file);
+
+        if (got == 0)
+            break;
+
+        rx.update(block, got);
+    }
+
+    fclose(file);
+    REQUIRE(callbackFrameCount == 10);
+    REQUIRE(callbackLastLength > 16);
+    REQUIRE(callbackLastLength < aprs::APRS_PACLEN);
 }
 
 TEST_CASE("APRS receiver decodes an AFSK position frame end to end",

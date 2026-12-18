@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright 2026 OpenRTX Contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AetherDX (OpenRTX MD-UV380) USB CDC ACM KISS TNC, STM32 VID:PID 0483:5740.
+# Install as /etc/udev/rules.d/99-aetherdx-kiss.rules, then reload rules and
+# replug the radio:
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+# TAG+="uaccess" grants the locally logged-in user access without making the
+# device world-writable.  ID_MM_DEVICE_IGNORE stops ModemManager from probing
+# the KISS port, which would otherwise make it busy for the GUI and scripts.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"

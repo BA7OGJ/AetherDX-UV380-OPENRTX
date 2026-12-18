@@ -116,6 +116,9 @@ struct settings
     char     aprsComment[APRS_MAX_COMMENT_LEN + 1]; ///< Beacon comment or status text
 #endif
     uint8_t  theme;                ///< UI color theme
+#ifdef CONFIG_APRS_KISS
+    uint8_t  aprsKissEnabled;      ///< USB serial port acts as a KISS TNC
+#endif
 }
 __attribute__((packed));
 
@@ -147,6 +150,9 @@ static const struct settings default_settings =
     CONFIG_APRS_STATUS_TEXT,      // APRS beacon comment or status text
 #endif
     THEME_CLASSIC,                // Classic theme
+#ifdef CONFIG_APRS_KISS
+    0,                            // KISS TNC port disabled
+#endif
 };
 
 /**

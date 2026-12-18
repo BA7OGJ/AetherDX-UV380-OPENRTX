@@ -153,7 +153,10 @@ const char *aprs_items[] =
     "Comment",
     "Beacon",
     "Path",
-    "RX Decode"
+    "RX Decode",
+#ifdef CONFIG_APRS_KISS
+    "KISS Port",
+#endif
 };
 
 const char *aprs_main_items[] =
@@ -2300,6 +2303,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.settings.aprsRxEnabled =
                                     (state.settings.aprsRxEnabled == 0) ? 1 : 0;
                                 break;
+#ifdef CONFIG_APRS_KISS
+                            case APRS_KISS:
+                                state.settings.aprsKissEnabled =
+                                    (state.settings.aprsKissEnabled == 0) ? 1 : 0;
+                                break;
+#endif
                             default:
                                 break;
                         }
@@ -2337,6 +2346,12 @@ void ui_updateFSM(bool *sync_rtx)
                                 state.settings.aprsRxEnabled =
                                     (state.settings.aprsRxEnabled == 0) ? 1 : 0;
                                 break;
+#ifdef CONFIG_APRS_KISS
+                            case APRS_KISS:
+                                state.settings.aprsKissEnabled =
+                                    (state.settings.aprsKissEnabled == 0) ? 1 : 0;
+                                break;
+#endif
                             default:
                                 break;
                         }

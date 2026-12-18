@@ -213,6 +213,9 @@ void HR_Cx000< M >::fmMode()
     writeReg(M::CONFIG, 0x34, 0x98);    // FM bpf enabled, 25kHz bandwidth
     writeReg(M::CONFIG, 0x60, 0x00);    // Disable both analog and DMR transmission
     writeReg(M::CONFIG, 0x1F, 0x00);    // Color code, encryption disabled
+    // Anti-pop and DAC output enabled (OpenGD77 MultiInit4); without this
+    // the FM audio path to LineOut and the ADC stays off in APRS-only builds.
+    writeReg(M::CONFIG, 0xE2, 0x06);
     writeReg(M::AUX,    0x24, 0x00);
     writeReg(M::AUX,    0x25, 0x00);
     writeReg(M::AUX,    0x26, 0x00);
@@ -223,7 +226,9 @@ void HR_Cx000< M >::fmMode()
     writeReg(M::CONFIG, 0x5F, 0xC0);    // Detect BS and MS frame sequences in 2 layer mode
     sendSequence(initSeq7, sizeof(initSeq7));
     writeReg(M::CONFIG, 0x11, 0x80);    // Local channel mode
-    writeReg(M::CONFIG, 0xE0, 0xC9);    // Codec enabled, LineIn1, LineOut2, I2S slave mode
+    // FM receive: codec under MCU control, LineOut2, I2S slave, microphone
+    // input (LineIn1) off. Mirrors OpenGD77 HRC6000SetFMRx().
+    writeReg(M::CONFIG, 0xE0, 0x89);
 }
 
 template< class M >
@@ -259,6 +264,8 @@ template< class M >
 void HR_Cx000< M >::stopAnalogTx()
 {
     writeReg(M::CONFIG, 0x60, 0x00);    // Stop analog transmission
-    writeReg(M::CONFIG, 0xE0, 0xC9);    // Codec enabled, LineIn1, LineOut2, I2S slave mode
+    // Return to FM receive settings with the microphone input off, as in
+    // OpenGD77 HRC6000SetFMRx().
+    writeReg(M::CONFIG, 0xE0, 0x89);
     writeReg(M::CONFIG, 0x34, 0x98);    // FM bpf enabled, 25kHz bandwidth
 }

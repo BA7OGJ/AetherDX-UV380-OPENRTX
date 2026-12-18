@@ -23,7 +23,8 @@ AetherDX 是基于 [OpenRTX](https://openrtx.org) 的开源数字/模拟业余�
   HDLC 标志/去比特填充、AX.25 FCS 校验以及 APRS 位置/状态报文解析，
   可在无线电接收时解码周围电台的 APRS 报文并查看最近收到的报文。
 - **GPS 集成**：读取并显示 GPS 定位状态，位置信标直接使用实时经纬度。
-- **kiss port** 目前已经完成kiss端口的开发，可以将设备以标准的kiss设备接入到电脑上来实现一些ax25的网关功能
+- **KISS TNC**：USB VCOM 可作为标准 KISS 设备接入电脑，用于 AX.25/APRS
+  网关等应用；主机端提供命令行、Windows/Linux 图形界面和 Linux udev 规则。
 
 ### 界面与主题
 
@@ -163,6 +164,20 @@ python scripts/aprs_debug.py COM5 --rst   # 清空收信缓存和计数
 `audio_rms` 非零；如果 `samples` 不增长，问题在音频流/路径而不是 APRS 解码。
 该接口会持续读取 VCOM 输入，调试期间不要同时使用 xmodem 或 M17 串口日志。
 
+## KISS TNC 与上位机软件
+
+将电台切到 FM 模式并调到 APRS 频率，在 `APRS → Settings → KISS Port` 中打开
+KISS 端口后，USB VCOM（115200 8N1）即可作为 KISS TNC 使用。主机端工具：
+
+- `scripts/aprs_kiss.py`：命令行收发工具和可复用的 KISS/AX.25 辅助函数；
+- `scripts/aprs_kiss_gui.py`：Windows/Linux Tkinter 图形界面，支持发送 APRS UI
+  帧和原始 AX.25 帧、查看接收日志及 KISS 原始帧详情；
+- `scripts/99-aetherdx-kiss.rules`：Linux 串口访问和 ModemManager 忽略规则。
+
+安装依赖、权限设置、KISS 协议行为和调试注意事项见
+[APRS KISS 文档](docs/aetherdx/APRS-KISS与无DMR构建.md)。主机软件发布包可在
+[Releases](https://github.com/BA7OGJ/AetherDX-UV380-OPENRTX/releases) 获取。
+
 ## 免责声明
 
 本项目仅用于科研与业余无线电用途。对于因不当使用本代码而导致的未经授权的发射、
@@ -230,3 +245,40 @@ OpenRTX 由以下开发者共同维护：
 让 OpenRTX 更容易被更多人使用。Weblate 一直支持 OpenRTX 这样的自由开源项目。
 
 [![Translation status](https://hosted.weblate.org/widget/openrtx/287x66-grey.png)](https://hosted.weblate.org/engage/openrtx/)
+
+## 上机实测
+
+以下为 MD-UV380（144.640 MHz NFM）上机测试照片，随实测持续补充。
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/aetherdx/images/3d54a11c97adad261bcc4bf8cd4bff16_720.jpg" width="260" alt="UV380 接收并显示 APRS 报文">
+      <br>UV380 接收并显示 APRS 报文
+    </td>
+    <td align="center">
+      <img src="docs/aetherdx/images/4d9e912a31acfefe38b0b92f04f6f47d.jpg" width="260" alt="APRS 接收设置界面">
+      <br>APRS 接收设置界面（144.640 MHz NFM）
+    </td>
+    <td align="center">
+      <img src="docs/aetherdx/images/72701a79b325c951c3ebccb52039cc45_720.jpg" width="260" alt="UV380 上机接收界面">
+      <br>UV380 上机接收界面（144.640 MHz NFM）
+    </td>
+  </tr>
+</table>
+
+## 版本历史
+
+> 后续每次改动在本节末尾按版本号追加记录。
+
+### v0.5.0（2026-12-16）
+
+- **2026-12-15**：初始化 AetherDX MD-UV380 分支；加入 APRS 发射、APRS 接收解码、
+  APRS 设置菜单与 USB VCOM 调试接口；加入蓝粉白（Aether BWP）主题、
+  0.5 W 步进发射功率、版本号启动页、时钟日期与 GPS 时间同步；
+  加入 DMR 只收引擎、DMR USB 调试接口、DMR 语音接收试验及文档；
+  加入一键 DFU 烧录脚本与预编译 UV380 镜像。
+- **2026-12-16**：APRS 接收改由 HR_C6000 的 I2S3 8 kHz PCM 驱动，
+  重采样到 9.6 kHz 后送入解调器，并修复 FM 接收音频与共享 AF 输出路径；
+  新增可选 USB VCOM KISS TNC（APRS → Settings → KISS Port），支持电脑
+  双向收发 AX.25 帧；新增 `-Ddmr_uv380=false` 无 DMR APRS 构建选项。

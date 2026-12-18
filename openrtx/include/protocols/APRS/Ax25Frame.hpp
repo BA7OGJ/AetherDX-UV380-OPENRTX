@@ -31,6 +31,25 @@ namespace aprs
 uint16_t ax25Fcs(const uint8_t *data, const size_t len);
 
 /**
+ * Encode one arbitrary AX.25 frame into an HDLC bit stream.
+ *
+ * The input is an AX.25 frame without its two-byte frame check sequence.
+ * The frame check sequence is appended, the frame is optionally preceded by
+ * opening HDLC flags and terminated by a closing flag, and bit stuffing is
+ * applied. Bits are packed most significant bit first, as in
+ * Ax25Frame::encode(), and can be fed directly to the AFSK modulator.
+ *
+ * @param frame: AX.25 frame bytes, FCS excluded.
+ * @param len: number of frame bytes, at least one.
+ * @param out: destination buffer, zeroed before use.
+ * @param maxBytes: destination buffer size in bytes.
+ * @param preambleFlags: number of opening flags, at least one.
+ * @return number of bytes written, zero on invalid arguments or overflow.
+ */
+size_t ax25EncodeFrame(const uint8_t *frame, size_t len, uint8_t *out,
+                       size_t maxBytes, uint8_t preambleFlags = 1);
+
+/**
  * Encoder for AX.25 unnumbered information (UI) frames.
  *
  * A frame is laid out as destination address, source address, optional

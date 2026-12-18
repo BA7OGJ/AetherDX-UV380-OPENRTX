@@ -296,13 +296,19 @@ static bool parseFrame(const uint8_t *data, const size_t len, AprsPacket &out)
     return true;
 }
 
-AprsRx::AprsRx() : demodulator(), pending(), hasPending(false)
+AprsRx::AprsRx() :
+    demodulator(), pending(), frameCallback(nullptr), hasPending(false)
 {
     reset();
 }
 
 AprsRx::~AprsRx()
 {
+}
+
+void AprsRx::setFrameCallback(const FrameCallback callback)
+{
+    frameCallback = callback;
 }
 
 void AprsRx::reset()
@@ -324,6 +330,10 @@ bool AprsRx::update(const int16_t *samples, const size_t len)
             continue;
 
         const HdlcFrame &frame = demodulator.getFrame();
+
+        if ((frameCallback != nullptr) && (frame.len >= 2U))
+            frameCallback(frame.data.data(), frame.len - 2U);
+
         AprsPacket packet;
 
         if (parseFrame(frame.data.data(), frame.len, packet) == false)
